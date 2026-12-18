@@ -30,8 +30,11 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
+# local env and Firebase native config files
+.env
 .env*.local
+google-services.json
+*-debug.log
 
 # typescript
 *.tsbuildinfo

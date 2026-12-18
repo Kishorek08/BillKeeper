@@ -1,0 +1,71 @@
+import { extractTextFromPdfBytes } from '@/services/pdf/pdfTextExtractor';
+import {
+  isSafeBackupAttachmentName,
+  validateBackupManifestAndData,
+} from '@/services/storage/backupService';
+
+describe('backup validation and PDF text extraction', () => {
+  it('rejects path-traversal attachment names and invalid manifests', () => {
+    expect(isSafeBackupAttachmentName('bill_123.jpg')).toBe(true);
+    expect(isSafeBackupAttachmentName('../evil.jpg')).toBe(false);
+    expect(isSafeBackupAttachmentName('sub/dir.jpg')).toBe(false);
+    expect(isSafeBackupAttachmentName('..\\evil.jpg')).toBe(false);
+
+    expect(() =>
+      validateBackupManifestAndData(
+        {
+          app: 'BillKeeper',
+          formatVersion: 1,
+          schemaVersion: 1,
+          attachmentFiles: [
+            {
+              attachmentId: 'a1',
+              archivePath: 'attachments/../../etc/passwd',
+              fileName: '../../passwd',
+              mimeType: 'image/jpeg',
+              sizeBytes: 100,
+            },
+          ],
+        },
+        { bills: [], products: [], claims: [] }
+      )
+    ).toThrow();
+  });
+
+  it('validates a legitimate backup manifest', () => {
+    const valid = validateBackupManifestAndData(
+      {
+        app: 'BillKeeper',
+        formatVersion: 1,
+        schemaVersion: 1,
+        exportedAt: '2026-12-14T10:00:00Z',
+        ownerUid: 'u1',
+        counts: { bills: 0, products: 0, claims: 0, timelineEvents: 0, categories: 0, attachments: 0 },
+        attachmentFiles: [],
+      },
+      { bills: [], products: [], claims: [], timelineEvents: [], customCategories: [] }
+    );
+    expect(valid.manifest.app).toBe('BillKeeper');
+    expect(valid.data.bills).toEqual([]);
+  });
+
+  it('extracts text from uncompressed PDF streams and flags scanned PDFs cleanly', () => {
+    const samplePdf = `%PDF-1.4
+1 0 obj
+<< /Length 70 >>
+stream
+BT
+(CROMA TAX INVOICE Grand Total Rs. 12500) Tj
+ET
+endstream
+endobj`;
+    const bytes = Uint8Array.from(samplePdf, (c) => c.charCodeAt(0));
+    const res = extractTextFromPdfBytes(bytes);
+    expect(res.isScannedOrUnsupported).toBe(false);
+    expect(res.text).toContain('CROMA TAX INVOICE');
+
+    const invalidBytes = Uint8Array.from('NOT_A_PDF', (c) => c.charCodeAt(0));
+    const invalidRes = extractTextFromPdfBytes(invalidBytes);
+    expect(invalidRes.isScannedOrUnsupported).toBe(true);
+  });
+});

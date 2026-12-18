@@ -1,0 +1,224 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidIntPaise(val) {
+      return val is int && val >= 0 && val <= 100000000000;
+    }
+
+    function isValidSchema(data) {
+      return 'schemaVersion' in data && data.schemaVersion is int && data.schemaVersion >= 1;
+    }
+
+    function isValidUserRoot(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'schemaVersion'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'phoneNumber', 'photoURL',
+          'emailVerified', 'providerIds', 'preferences',
+          'createdAt', 'updatedAt', 'schemaVersion'
+        ])
+        && data.uid == uid
+        && data.email is string
+        && data.displayName is string
+        && isValidSchema(data);
+    }
+
+    function isValidBill(data, uid, billId) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'merchantName', 'purchaseDate',
+          'totalAmountPaise', 'paymentMethod', 'attachments',
+          'productIds', 'primaryCategoryId', 'isFavourite',
+          'isArchived', 'isDeleted', 'createdAt', 'updatedAt', 'schemaVersion'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'merchantName', 'merchantAddress', 'merchantContact',
+          'invoiceNumber', 'gstin', 'purchaseDate', 'totalAmountPaise',
+          'taxAmountPaise', 'paymentMethod', 'notes', 'attachments',
+          'productIds', 'primaryCategoryId', 'isFavourite', 'isArchived',
+          'isDeleted', 'deletedAt', 'createdAt', 'updatedAt', 'schemaVersion'
+        ])
+        && data.id == billId
+        && data.ownerUid == uid
+        && isNonEmptyString(data.merchantName, 200)
+        && isOptionalString(data, 'merchantAddress', 400)
+        && isOptionalString(data, 'merchantContact', 120)
+        && isOptionalString(data, 'invoiceNumber', 120)
+        && isOptionalString(data, 'gstin', 20)
+        && isValidDateString(data.purchaseDate)
+        && isValidIntPaise(data.totalAmountPaise)
+        && (!('taxAmountPaise' in data) || data.taxAmountPaise == null || isValidIntPaise(data.taxAmountPaise))
+        && isNonEmptyString(data.paymentMethod, 40)
+        && isOptionalString(data, 'notes', 2000)
+        && data.attachments is list
+        && data.attachments.size() <= 20
+        && data.productIds is list
+        && data.productIds.size() <= 100
+        && isNonEmptyString(data.primaryCategoryId, 80)
+        && data.isFavourite is bool
+        && data.isArchived is bool
+        && data.isDeleted is bool
+        && isValidSchema(data);
+    }
+
+    function isValidProduct(data, uid, productId) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'billId', 'name', 'categoryId',
+          'quantity', 'unitPricePaise', 'purchaseDate', 'warranty',
+          'remindersEnabled', 'isArchived', 'isDeleted',
+          'createdAt', 'updatedAt', 'schemaVersion'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'billId', 'name', 'brand', 'modelNumber',
+          'serialNumber', 'categoryId', 'quantity', 'unitPricePaise',
+          'purchaseDate', 'warranty', 'returnWindowDays', 'returnDeadlineDate',
+          'remindersEnabled', 'customReminderLeadDays', 'notes',
+          'isArchived', 'isDeleted', 'deletedAt',
+          'createdAt', 'updatedAt', 'schemaVersion'
+        ])
+        && data.id == productId
+        && data.ownerUid == uid
+        && isNonEmptyString(data.billId, 120)
+        && isNonEmptyString(data.name, 200)
+        && isOptionalString(data, 'brand', 120)
+        && isOptionalString(data, 'modelNumber', 120)
+        && isOptionalString(data, 'serialNumber', 120)
+        && isNonEmptyString(data.categoryId, 80)
+        && data.quantity is int && data.quantity >= 1 && data.quantity <= 10000
+        && isValidIntPaise(data.unitPricePaise)
+        && isValidDateString(data.purchaseDate)
+        && data.warranty is map
+        && data.warranty.keys().hasAll(['type', 'durationValue', 'durationUnit'])
+        && data.remindersEnabled is bool
+        && data.isArchived is bool
+        && data.isDeleted is bool
+        && isValidSchema(data);
+    }
+
+    function isValidClaim(data, uid, claimId) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'billId', 'productId',
+          'productNameSnapshot', 'merchantNameSnapshot',
+          'problemTitle', 'issueDescription', 'claimDate',
+          'status', 'attachments', 'isDeleted',
+          'createdAt', 'updatedAt', 'schemaVersion'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'billId', 'productId',
+          'productNameSnapshot', 'merchantNameSnapshot', 'invoiceNumberSnapshot',
+          'problemTitle', 'issueDescription', 'claimDate',
+          'contactDetails', 'serviceCentreDetails', 'complaintReferenceNumber',
+          'expectedResolutionDate', 'serviceCostPaise', 'status',
+          'attachments', 'notes', 'isDeleted', 'deletedAt',
+          'createdAt', 'updatedAt', 'schemaVersion'
+        ])
+        && data.id == claimId
+        && data.ownerUid == uid
+        && isNonEmptyString(data.billId, 120)
+        && isNonEmptyString(data.productId, 120)
+        && isNonEmptyString(data.problemTitle, 200)
+        && isNonEmptyString(data.issueDescription, 4000)
+        && isValidDateString(data.claimDate)
+        && data.status in [
+          'drafted', 'sent', 'in_progress', 'awaiting_response',
+          'under_inspection', 'approved', 'rejected', 'resolved'
+        ]
+        && data.attachments is list
+        && data.isDeleted is bool
+        && isValidSchema(data);
+    }
+
+    function isValidTimelineEvent(data, uid, claimId, eventId) {
+      return data.keys().hasAll([
+          'id', 'claimId', 'ownerUid', 'status', 'title',
+          'eventDate', 'createdAt', 'schemaVersion'
+        ])
+        && data.keys().hasOnly([
+          'id', 'claimId', 'ownerUid', 'status', 'title',
+          'description', 'eventDate', 'createdAt', 'schemaVersion'
+        ])
+        && data.id == eventId
+        && data.claimId == claimId
+        && data.ownerUid == uid
+        && isNonEmptyString(data.title, 200)
+        && data.status in [
+          'drafted', 'sent', 'in_progress', 'awaiting_response',
+          'under_inspection', 'approved', 'rejected', 'resolved'
+        ]
+        && isValidSchema(data);
+    }
+
+    function isValidCategory(data, uid, categoryId) {
+      return data.keys().hasAll(['id', 'name', 'icon', 'color', 'isDefault', 'createdAt', 'schemaVersion'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'name', 'icon', 'color', 'isDefault', 'createdAt', 'schemaVersion'])
+        && data.id == categoryId
+        && (!('ownerUid' in data) || data.ownerUid == uid)
+        && isNonEmptyString(data.name, 60)
+        && isNonEmptyString(data.icon, 60)
+        && isNonEmptyString(data.color, 20)
+        && data.isDefault is bool
+        && isValidSchema(data);
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && isValidUserRoot(request.resource.data, uid);
+      allow delete: if isOwner(uid);
+
+      match /bills/{billId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidBill(request.resource.data, uid, billId);
+        allow delete: if isOwner(uid);
+      }
+
+      match /products/{productId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidProduct(request.resource.data, uid, productId);
+        allow delete: if isOwner(uid);
+      }
+
+      match /claims/{claimId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidClaim(request.resource.data, uid, claimId);
+        allow delete: if isOwner(uid);
+
+        match /timeline/{eventId} {
+          allow read: if isOwner(uid);
+          allow create, update: if isOwner(uid) && isValidTimelineEvent(request.resource.data, uid, claimId, eventId);
+          allow delete: if isOwner(uid);
+        }
+      }
+
+      match /categories/{categoryId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidCategory(request.resource.data, uid, categoryId);
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // Deny all other paths by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
