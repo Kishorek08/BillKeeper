@@ -32,8 +32,12 @@ export default function ScanTabScreen() {
     }, [uid])
   );
 
-  const handleCameraScan = () => {
-    router.push('/scanner/camera');
+  const handleCameraQrScan = () => {
+    router.push({ pathname: '/scanner/camera', params: { initialMode: 'qr' } });
+  };
+
+  const handleCameraPhotoScan = () => {
+    router.push({ pathname: '/scanner/camera', params: { initialMode: 'photo' } });
   };
 
   const handleGalleryPick = async () => {
@@ -161,12 +165,20 @@ export default function ScanTabScreen() {
 
       <View style={styles.optionsList}>
         <CaptureOptionCard
-          icon="camera-outline"
+          icon="qr-code-outline"
           accent={colors.primary}
-          title="Scan with Camera"
-          description="Take a photo of a paper receipt with flash control, crop/rotate, and offline OCR."
-          badge="Recommended"
-          onPress={handleCameraScan}
+          title="Scan QR or Barcode"
+          description="Instant GPay-style scanner for UPI merchant QRs, GST e-invoice QRs, or product barcodes."
+          badge="Fastest"
+          onPress={handleCameraQrScan}
+        />
+
+        <CaptureOptionCard
+          icon="camera-outline"
+          accent={colors.info}
+          title="Scan Receipt with Camera"
+          description="Photograph a paper receipt with crop/rotate and offline ML Kit OCR."
+          onPress={handleCameraPhotoScan}
         />
 
         <CaptureOptionCard

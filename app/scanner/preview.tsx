@@ -195,7 +195,15 @@ export default function AttachmentPreviewScreen() {
         <Button
           title="Retake"
           variant="outline"
-          onPress={() => router.replace('/scanner/camera')}
+          onPress={() =>
+            router.replace({
+              pathname: '/scanner/camera',
+              params: {
+                initialMode: 'photo',
+                ...(appendToBillDraft ? { appendToBillDraft } : {}),
+              },
+            })
+          }
           disabled={busy}
           style={styles.halfBtn}
         />
