@@ -1,0 +1,11 @@
+{
+  "file": "invoices/invoice-01-standard.pdf",
+  "merchant": "Sample Horizon Tech Store",
+  "product": "Acer Nitro V Gaming Laptop",
+  "invoiceNumber": "TEST-INV-001",
+  "purchaseDate": "2026-12-20",
+  "currency": "INR",
+  "totalAmount": 65999,
+  "warrantyMonths": 12,
+  "expectedWarrantyExpiry": "2027-12-20"
+}

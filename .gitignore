@@ -42,3 +42,7 @@ google-services.json
 # generated native folders
 /ios
 /android
+
+# Cloud Functions compiled output and packaged test zip
+functions/lib/
+BillKeeper-Test-Assets.zip

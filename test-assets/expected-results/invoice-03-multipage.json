@@ -1,0 +1,12 @@
+{
+  "file": "invoices/invoice-03-multipage.pdf",
+  "merchant": "Sample Apex Appliances India",
+  "product": "Bosch 60cm Dishwasher",
+  "invoiceNumber": "MP-2026-300",
+  "purchaseDate": "2026-10-10",
+  "currency": "INR",
+  "totalAmount": 49500,
+  "gstin": "29AAACA5511R1Z7",
+  "warrantyMonths": 24,
+  "expectedWarrantyExpiry": "2028-10-10"
+}

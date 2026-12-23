@@ -270,17 +270,30 @@ export interface OcrLineItemSuggestion {
 
 export interface OcrExtractionResult {
   rawText: string;
-  sourceType: 'image_mlkit' | 'pdf_text' | 'manual_fallback';
+  sourceType: 'image_mlkit' | 'pdf_text' | 'pdf_ocr' | 'manual_fallback';
+  documentKind?: 'invoice' | 'warranty_card';
   merchantName: OcrFieldSuggestion<string>;
+  merchantAddress?: OcrFieldSuggestion<string>;
   productName: OcrFieldSuggestion<string>;
   purchaseDate: OcrFieldSuggestion<string>; // YYYY-MM-DD
   invoiceNumber: OcrFieldSuggestion<string>;
   totalAmountPaise: OcrFieldSuggestion<number>;
+  subtotalPaise?: OcrFieldSuggestion<number>;
+  discountPaise?: OcrFieldSuggestion<number>;
   taxAmountPaise: OcrFieldSuggestion<number>;
+  cgstPaise?: OcrFieldSuggestion<number>;
+  sgstPaise?: OcrFieldSuggestion<number>;
+  igstPaise?: OcrFieldSuggestion<number>;
   gstin: OcrFieldSuggestion<string>;
+  paymentMethod?: OcrFieldSuggestion<PaymentMethod>;
   brand: OcrFieldSuggestion<string>;
   modelNumber: OcrFieldSuggestion<string>;
   serialNumber: OcrFieldSuggestion<string>;
+  warrantyMonths?: OcrFieldSuggestion<number>;
+  warrantyExpiryDate?: OcrFieldSuggestion<string>;
+  returnWindowDays?: OcrFieldSuggestion<number>;
+  serviceContact?: OcrFieldSuggestion<string>;
+  registrationRef?: OcrFieldSuggestion<string>;
   lineItems: OcrLineItemSuggestion[];
   warnings: string[];
 }

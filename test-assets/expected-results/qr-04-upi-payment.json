@@ -1,0 +1,8 @@
+{
+  "file": "qr-codes/qr-04-upi-payment.png",
+  "kind": "upi",
+  "isPaymentOnly": true,
+  "merchant": "Sample Merchant",
+  "totalAmount": 1499,
+  "rawPayload": "upi://pay?pa=samplemerchant@upi&pn=Sample%20Merchant&am=1499.00&cu=INR&tn=Phone%20Case&tr=TXN8821"
+}

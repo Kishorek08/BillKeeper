@@ -1,0 +1,9 @@
+{
+  "file": "qr-codes/qr-02-product-warranty-url.png",
+  "kind": "warranty_qr",
+  "brand": "Lenovo",
+  "modelNumber": "83HR000YIN",
+  "serialNumber": "YX0FZW37",
+  "warrantyMonths": 24,
+  "rawPayload": "https://support.lenovo.com/qrcode?sn=YX0FZW37&mtm=83HR000YIN&warranty=24"
+}

@@ -1,0 +1,6 @@
+{
+  "file": "qr-codes/qr-06-unsupported.png",
+  "kind": "text",
+  "expectedFailure": false,
+  "rawPayload": "WIFI:T:WPA;S:GuestNet;P:pass123;;"
+}

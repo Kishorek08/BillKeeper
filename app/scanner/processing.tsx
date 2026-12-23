@@ -11,10 +11,11 @@ import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
 
 export default function OcrProcessingScreen() {
   const { colors } = useTheme();
-  const { mode, localUri, attachmentJson } = useLocalSearchParams<{
+  const { mode, localUri, attachmentJson, docType } = useLocalSearchParams<{
     mode: 'image' | 'pdf';
     localUri: string;
     attachmentJson: string;
+    docType?: 'invoice' | 'warranty_card';
   }>();
   const [statusText, setStatusText] = useState(
     mode === 'pdf'
@@ -33,8 +34,16 @@ export default function OcrProcessingScreen() {
         }
         const ocrResult =
           mode === 'pdf'
-            ? (await extractPdfInvoiceDetails(localUri)).ocrResult
-            : await runOnDeviceImageOcr(localUri);
+            ? (
+                await extractPdfInvoiceDetails(localUri, {
+                  docType,
+                  onProgress: (msg) => {
+                    if (active) setStatusText(msg);
+                  },
+                  runImageOcr: (uri) => runOnDeviceImageOcr(uri, { docType }),
+                })
+              ).ocrResult
+            : await runOnDeviceImageOcr(localUri, { docType });
 
         if (!active) return;
         setStatusText('Parsing Indian invoice fields...');
@@ -59,10 +68,11 @@ export default function OcrProcessingScreen() {
     return () => {
       active = false;
     };
-  }, [mode, localUri, attachmentJson]);
+  }, [mode, localUri, attachmentJson, docType]);
 
   const handleFallbackManual = () => {
     const emptyResult = parseInvoiceOcrText('', 'manual_fallback');
+    emptyResult.documentKind = docType ?? 'invoice';
     if (failedMessage) {
       emptyResult.warnings = [failedMessage];
     }

@@ -1,0 +1,12 @@
+{
+  "file": "receipts/receipt-07-furniture.png",
+  "merchant": "Sample TimberCraft Living",
+  "product": "Ergonomic Mesh Study Chair",
+  "invoiceNumber": "TC-2026-310",
+  "purchaseDate": "2026-08-22",
+  "currency": "INR",
+  "totalAmount": 14500,
+  "gstin": "19AABCT5510L1Z4",
+  "warrantyMonths": 36,
+  "expectedWarrantyExpiry": "2029-08-22"
+}

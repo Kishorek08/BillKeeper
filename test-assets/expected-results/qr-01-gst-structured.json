@@ -1,0 +1,9 @@
+{
+  "file": "qr-codes/qr-01-gst-structured.png",
+  "kind": "gst_invoice",
+  "merchant": "Sample Synthetic GST Store",
+  "invoiceNumber": "SYN-GST-001",
+  "purchaseDate": "2026-12-20",
+  "totalAmount": 18999,
+  "rawPayload": "{\"SellerGstin\": \"27AABCT9999F1Z5\", \"SellerName\": \"Sample Synthetic GST Store\", \"DocNo\": \"SYN-GST-001\", \"DocDt\": \"20/12/2026\", \"TotInvVal\": 18999, \"productName\": \"Sample Bluetooth Soundbar\", \"Irn\": \"SYNTHETIC-TEST-IRN-NOT-OFFICIAL\"}"
+}

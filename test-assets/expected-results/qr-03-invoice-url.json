@@ -1,0 +1,9 @@
+{
+  "file": "qr-codes/qr-03-invoice-url.png",
+  "kind": "invoice_url",
+  "merchant": "Samplemart",
+  "invoiceNumber": "SM-4410",
+  "totalAmount": 5499,
+  "purchaseDate": "2026-12-12",
+  "rawPayload": "https://orders.samplemart.in/receipt?inv=SM-4410&amount=5499&date=2026-12-12"
+}

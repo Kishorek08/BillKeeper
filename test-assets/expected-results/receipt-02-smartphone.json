@@ -1,0 +1,12 @@
+{
+  "file": "receipts/receipt-02-smartphone.png",
+  "merchant": "Sample Prime Mobile Hub",
+  "product": "Samsung Galaxy S26 5G",
+  "invoiceNumber": "MOB-2026-4410",
+  "purchaseDate": "2026-11-05",
+  "currency": "INR",
+  "totalAmount": 74999,
+  "gstin": "29AABCP4421E1Z2",
+  "warrantyMonths": 12,
+  "expectedWarrantyExpiry": "2027-11-05"
+}

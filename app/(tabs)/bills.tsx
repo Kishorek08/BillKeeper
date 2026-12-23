@@ -129,31 +129,10 @@ export default function AllBillsScreen() {
   return (
     <Screen contentContainerStyle={styles.container}>
       <View style={styles.header}>
-        <View>
-          <Text style={[styles.title, { color: colors.text }]}>Bills Vault</Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            {filtered.length} {filtered.length === 1 ? 'record' : 'records'}
-          </Text>
-        </View>
-        <View style={styles.headerIcons}>
-          <Pressable
-            onPress={() => router.push('/bills/search')}
-            style={[styles.iconBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            accessibilityLabel="Advanced search"
-          >
-            <Ionicons name="search-circle-outline" size={21} color={colors.text} />
-          </Pressable>
-          <Pressable
-            onPress={() => router.push('/bills/new')}
-            style={[styles.iconBtn, { backgroundColor: colors.primary, borderColor: colors.primary }]}
-            accessibilityLabel="Add bill manually"
-          >
-            <Ionicons name="add" size={22} color="#FFFFFF" />
-          </Pressable>
-        </View>
+        <Text style={[styles.title, { color: colors.text }]}>Bills Vault</Text>
       </View>
 
-      {/* Search bar + compact Filter trigger */}
+      {/* Single compact search + filter bar */}
       <View style={styles.searchRow}>
         <View
           style={[
@@ -201,32 +180,62 @@ export default function AllBillsScreen() {
         </Pressable>
       </View>
 
-      {/* Quick folder links */}
+      {/* Compact scrollable category chips */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.folderRow}
+        style={styles.catScroll}
+        contentContainerStyle={styles.catChipRow}
       >
-        <QuickNavChip
-          icon="grid-outline"
-          label="Categories"
-          onPress={() => router.push('/bills/categories')}
-        />
-        <QuickNavChip
-          icon="heart-outline"
-          label="Favourites"
-          onPress={() => router.push('/bills/favourites')}
-        />
-        <QuickNavChip
-          icon="archive-outline"
-          label="Archived"
-          onPress={() => router.push('/bills/archived')}
-        />
-        <QuickNavChip
-          icon="trash-outline"
-          label="Trash"
-          onPress={() => router.push('/bills/trash')}
-        />
+        <Pressable
+          onPress={() => setCategoryOverride(null)}
+          style={[
+            styles.catChip,
+            {
+              backgroundColor: !categoryId ? colors.primary : colors.surface,
+              borderColor: !categoryId ? colors.primary : colors.border,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.catChipText,
+              { color: !categoryId ? '#FFFFFF' : colors.textSecondary },
+            ]}
+          >
+            All
+          </Text>
+        </Pressable>
+        {categories.map((cat) => {
+          const selected = categoryId === cat.id;
+          return (
+            <Pressable
+              key={cat.id}
+              onPress={() => setCategoryOverride(selected ? null : cat.id)}
+              style={[
+                styles.catChip,
+                {
+                  backgroundColor: selected ? colors.primary : colors.surface,
+                  borderColor: selected ? colors.primary : colors.border,
+                },
+              ]}
+            >
+              <Ionicons
+                name={(cat.icon as keyof typeof Ionicons.glyphMap) || 'cube-outline'}
+                size={14}
+                color={selected ? '#FFFFFF' : cat.color}
+              />
+              <Text
+                style={[
+                  styles.catChipText,
+                  { color: selected ? '#FFFFFF' : colors.textSecondary },
+                ]}
+              >
+                {cat.name}
+              </Text>
+            </Pressable>
+          );
+        })}
       </ScrollView>
 
       {activeFilterCount > 0 ? (
@@ -275,7 +284,7 @@ export default function AllBillsScreen() {
               description={
                 rawQuery
                   ? 'Try another product, merchant, serial number, or clear active filters.'
-                  : 'Tap the Scan tab or + button to add your first purchase receipt.'
+                  : 'Use the Scan tab below to add your first purchase receipt.'
               }
               actionLabel={rawQuery ? 'Clear Search' : 'Add a Bill'}
               onAction={() => {
@@ -422,32 +431,40 @@ export default function AllBillsScreen() {
             );
           })}
         </View>
+        <Text style={[styles.sheetSectionLabel, { color: colors.textSecondary }]}>
+          VAULT FOLDERS
+        </Text>
+        <View style={styles.sheetChipWrap}>
+          {[
+            { label: 'Favourites', icon: 'heart-outline' as const, route: '/bills/favourites' as const },
+            { label: 'Archived', icon: 'archive-outline' as const, route: '/bills/archived' as const },
+            { label: 'Trash', icon: 'trash-outline' as const, route: '/bills/trash' as const },
+            { label: 'All Categories', icon: 'grid-outline' as const, route: '/bills/categories' as const },
+          ].map((folder) => (
+            <Pressable
+              key={folder.route}
+              onPress={() => {
+                setFilterSheetOpen(false);
+                router.push(folder.route);
+              }}
+              style={[
+                styles.sheetChip,
+                {
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  backgroundColor: colors.surfaceMuted,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <Ionicons name={folder.icon} size={14} color={colors.primary} />
+              <Text style={[styles.chipText, { color: colors.text }]}>{folder.label}</Text>
+            </Pressable>
+          ))}
+        </View>
       </BottomSheetModal>
     </Screen>
-  );
-}
-
-function QuickNavChip({
-  icon,
-  label,
-  onPress,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  label: string;
-  onPress: () => void;
-}) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[
-        styles.folderChip,
-        { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
-      ]}
-    >
-      <Ionicons name={icon} size={14} color={colors.textSecondary} />
-      <Text style={[styles.folderChipText, { color: colors.textSecondary }]}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -457,29 +474,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
   },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: SPACING.sm,
+    marginTop: SPACING.xs,
     marginBottom: SPACING.md,
   },
   title: {
     ...TYPOGRAPHY.display,
-  },
-  headerIcons: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-  },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: RADII.md,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  subtitle: {
-    ...TYPOGRAPHY.caption,
   },
   searchRow: {
     flexDirection: 'row',
@@ -525,22 +524,28 @@ const styles = StyleSheet.create({
     flex: 1,
     ...TYPOGRAPHY.body,
   },
-  folderRow: {
-    gap: SPACING.sm,
-    paddingVertical: SPACING.xs,
-    marginBottom: SPACING.sm,
+  catScroll: {
+    flexGrow: 0,
+    maxHeight: 44,
+    marginBottom: SPACING.md,
   },
-  folderChip: {
+  catChipRow: {
+    alignItems: 'center',
+    gap: SPACING.xs + 2,
+    paddingVertical: 2,
+  },
+  catChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    height: 34,
+    gap: 5,
     paddingHorizontal: SPACING.md,
-    paddingVertical: 7,
     borderRadius: RADII.full,
     borderWidth: 1,
   },
-  folderChipText: {
+  catChipText: {
     ...TYPOGRAPHY.small,
+    fontWeight: '600',
   },
   chipText: {
     ...TYPOGRAPHY.small,

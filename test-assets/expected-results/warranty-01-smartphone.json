@@ -1,0 +1,10 @@
+{
+  "file": "warranty-cards/warranty-01-smartphone.png",
+  "brand": "Samsung",
+  "product": "Samsung Galaxy S26 5G",
+  "modelNumber": "SM-S941B",
+  "serialNumber": "RZ8X901234A",
+  "purchaseDate": "2026-11-05",
+  "warrantyMonths": 12,
+  "expectedWarrantyExpiry": "2027-11-05"
+}

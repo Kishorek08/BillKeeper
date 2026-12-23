@@ -1,0 +1,11 @@
+{
+  "file": "receipts/receipt-10-thermal.png",
+  "merchant": "Sample QuickStop Pharmacy & Devices",
+  "product": "Omron BP Monitor HEM-7120",
+  "invoiceNumber": "QS-77412",
+  "purchaseDate": "2026-12-20",
+  "currency": "INR",
+  "totalAmount": 2150,
+  "warrantyMonths": 60,
+  "expectedWarrantyExpiry": "2031-12-20"
+}

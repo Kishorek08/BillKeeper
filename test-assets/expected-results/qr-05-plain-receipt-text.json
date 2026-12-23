@@ -1,0 +1,9 @@
+{
+  "file": "qr-codes/qr-05-plain-receipt-text.png",
+  "kind": "text",
+  "merchant": "Sample Cafe & Bakery",
+  "invoiceNumber": "CB-202",
+  "purchaseDate": "2026-12-18",
+  "totalAmount": 650,
+  "rawPayload": "Sample Cafe & Bakery\nBill No: CB-202\nDate: 18/12/2026\nTotal: Rs. 650.00"
+}

@@ -6,7 +6,7 @@ import * as Sharing from 'expo-sharing';
 import { Ionicons } from '@expo/vector-icons';
 import { warrantyTone } from '@/components/BillCard';
 import { WarrantyProgressBar } from '@/components/WarrantyProgressBar';
-import { Badge, Button, Card, ConfirmDialog, Screen } from '@/components/ui';
+import { Badge, BottomSheetModal, Button, Card, ConfirmDialog, Screen } from '@/components/ui';
 import { getCategoryById } from '@/constants/categories';
 import { PAYMENT_METHOD_LABELS } from '@/constants/config';
 import { evaluateWarranty } from '@/features/warranties/warrantyEngine';
@@ -30,11 +30,10 @@ export default function BillDetailsScreen() {
   const claims = useVaultStore((s) => s.claims);
   const categories = useVaultStore.getState().getAllCategories();
   const toggleFavourite = useVaultStore((s) => s.toggleFavourite);
-  const setArchived = useVaultStore((s) => s.setArchived);
-  const duplicateBill = useVaultStore((s) => s.duplicateBill);
   const softDeleteBill = useVaultStore((s) => s.softDeleteBill);
   const setActiveDraft = useVaultStore((s) => s.setActiveDraft);
 
+  const [menuOpen, setMenuOpen] = useState(false);
   const [confirmTrash, setConfirmTrash] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -98,17 +97,6 @@ export default function BillDetailsScreen() {
     }
   };
 
-  const handleDuplicate = async () => {
-    if (!user?.uid) return;
-    setBusy(true);
-    try {
-      const cloned = await duplicateBill(user.uid, bill.id);
-      router.replace(`/bills/${cloned.id}`);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleTrash = async () => {
     if (!user?.uid) return;
     setBusy(true);
@@ -145,8 +133,17 @@ export default function BillDetailsScreen() {
               router.push(`/bills/edit/${bill.id}`);
             }}
             hitSlop={8}
+            accessibilityLabel="Edit bill"
           >
             <Ionicons name="create-outline" size={22} color={colors.primary} />
+          </Pressable>
+          <Pressable
+            onPress={() => setMenuOpen(true)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="More bill options"
+          >
+            <Ionicons name="ellipsis-vertical" size={21} color={colors.text} />
           </Pressable>
         </View>
       </View>
@@ -282,7 +279,7 @@ export default function BillDetailsScreen() {
         ))
       )}
 
-      {/* Actions */}
+      {/* Primary Export Action */}
       <View style={styles.actionsGrid}>
         <Button
           title="Export PDF Pack"
@@ -290,34 +287,63 @@ export default function BillDetailsScreen() {
           loading={busy}
           leftIcon={<Ionicons name="share-outline" size={18} color={colors.onPrimary} />}
         />
-        <View style={styles.row2}>
-          <Button
-            title="Duplicate"
-            variant="outline"
-            onPress={() => void handleDuplicate()}
-            disabled={busy}
-            style={{ flex: 1 }}
-          />
-          <Button
-            title={bill.isArchived ? 'Unarchive' : 'Archive'}
-            variant="outline"
-            onPress={() => user?.uid && void setArchived(user.uid, bill.id, !bill.isArchived)}
-            disabled={busy}
-            style={{ flex: 1 }}
-          />
-        </View>
-        <Button
-          title="Move to Trash"
-          variant="danger"
-          onPress={() => setConfirmTrash(true)}
-          disabled={busy}
-        />
       </View>
+
+      <BottomSheetModal
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        title="Bill Options"
+        subtitle={bill.merchantName}
+      >
+        <View style={{ gap: SPACING.sm }}>
+          <Pressable
+            onPress={() => {
+              setMenuOpen(false);
+              void handleExportPdf();
+            }}
+            style={[
+              styles.menuOptionRow,
+              { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+            ]}
+          >
+            <Ionicons name="document-text-outline" size={20} color={colors.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.menuOptionTitle, { color: colors.text }]}>
+                Export & Share PDF
+              </Text>
+              <Text style={[styles.menuOptionSub, { color: colors.textSecondary }]}>
+                Includes warranty breakdown and attachments
+              </Text>
+            </View>
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              setMenuOpen(false);
+              setConfirmTrash(true);
+            }}
+            style={[
+              styles.menuOptionRow,
+              { backgroundColor: colors.dangerSoft, borderColor: `${colors.danger}35` },
+            ]}
+          >
+            <Ionicons name="trash-outline" size={20} color={colors.danger} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.menuOptionTitle, { color: colors.danger }]}>
+                Move to Trash
+              </Text>
+              <Text style={[styles.menuOptionSub, { color: colors.textSecondary }]}>
+                Moved bills can be restored anytime from Vault Trash
+              </Text>
+            </View>
+          </Pressable>
+        </View>
+      </BottomSheetModal>
 
       <ConfirmDialog
         visible={confirmTrash}
         title="Move bill to Trash?"
-        message="You can restore this bill anytime from the Trash folder, or permanently delete it later."
+        message="This removes the bill from your active vault. You can restore it anytime from Vault → Filter → Trash."
         confirmLabel="Move to Trash"
         destructive
         loading={busy}
@@ -456,9 +482,22 @@ const styles = StyleSheet.create({
   actionsGrid: {
     gap: SPACING.md,
     marginTop: SPACING.md,
+    marginBottom: SPACING.xxl,
   },
-  row2: {
+  menuOptionRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: SPACING.md,
+    padding: SPACING.md,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+  },
+  menuOptionTitle: {
+    ...TYPOGRAPHY.bodyMedium,
+    fontWeight: '600',
+  },
+  menuOptionSub: {
+    ...TYPOGRAPHY.small,
+    marginTop: 1,
   },
 });

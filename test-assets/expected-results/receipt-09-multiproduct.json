@@ -1,0 +1,12 @@
+{
+  "file": "receipts/receipt-09-multiproduct.png",
+  "merchant": "Sample MegaDigital Store",
+  "product": "Philips Air Fryer HD9252",
+  "invoiceNumber": "MD-2026-1290",
+  "purchaseDate": "2026-12-01",
+  "currency": "INR",
+  "totalAmount": 13597,
+  "gstin": "27AABCM9988P1Z3",
+  "warrantyMonths": 24,
+  "expectedWarrantyExpiry": "2028-12-01"
+}

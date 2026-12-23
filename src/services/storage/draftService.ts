@@ -50,7 +50,47 @@ export function createEmptyBillDraft(): BillDraft {
   };
 }
 
+/**
+ * Returns true only if the draft contains actual user-entered or extracted content.
+ * Prevents empty default forms ("Untitled merchant") from ever persisting as fake drafts.
+ */
+export function hasMeaningfulDraftContent(draft: BillDraft | null | undefined): boolean {
+  if (!draft) return false;
+  if (draft.attachments.length > 0) return true;
+
+  const billTextFields = [
+    draft.merchantName,
+    draft.merchantAddress,
+    draft.merchantContact,
+    draft.invoiceNumber,
+    draft.gstin,
+    draft.totalAmountRupees,
+    draft.taxAmountRupees,
+    draft.notes,
+  ];
+  if (billTextFields.some((v) => v.trim().length > 0)) {
+    return true;
+  }
+
+  return draft.products.some((p) =>
+    [
+      p.name,
+      p.brand,
+      p.modelNumber,
+      p.serialNumber,
+      p.unitPriceRupees,
+      p.warrantyProvider,
+      p.serviceCentreContact,
+      p.notes,
+    ].some((v) => v.trim().length > 0)
+  );
+}
+
 export async function saveBillDraft(uid: string, draft: BillDraft): Promise<void> {
+  if (!hasMeaningfulDraftContent(draft)) {
+    await AsyncStorage.removeItem(getDraftKey(uid));
+    return;
+  }
   await AsyncStorage.setItem(
     getDraftKey(uid),
     JSON.stringify({ ...draft, savedAt: new Date().toISOString() })
@@ -61,7 +101,12 @@ export async function loadBillDraft(uid: string): Promise<BillDraft | null> {
   try {
     const raw = await AsyncStorage.getItem(getDraftKey(uid));
     if (!raw) return null;
-    return JSON.parse(raw) as BillDraft;
+    const parsed = JSON.parse(raw) as BillDraft;
+    if (!hasMeaningfulDraftContent(parsed)) {
+      await AsyncStorage.removeItem(getDraftKey(uid));
+      return null;
+    }
+    return parsed;
   } catch {
     return null;
   }

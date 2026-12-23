@@ -1,52 +1,53 @@
-import React, { useCallback, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import React, { useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Card, Screen } from '@/components/ui';
+import { Card, Screen } from '@/components/ui';
 import { savePdfAttachment } from '@/services/storage/attachmentService';
-import {
-  clearBillDraft,
-  createEmptyBillDraft,
-  loadBillDraft,
-} from '@/services/storage/draftService';
+import { clearBillDraft, createEmptyBillDraft } from '@/services/storage/draftService';
 import { useAuthStore } from '@/store/authStore';
 import { useVaultStore } from '@/store/vaultStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
-import { BillDraft } from '@/types/models';
 
 export default function ScanTabScreen() {
   const { colors } = useTheme();
   const user = useAuthStore((s) => s.user);
-  const uid = user?.uid;
   const setActiveDraft = useVaultStore((s) => s.setActiveDraft);
-  const [savedDraft, setSavedDraft] = useState<BillDraft | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      if (!uid) return;
-      void loadBillDraft(uid).then(setSavedDraft);
-    }, [uid])
-  );
+  const resetAndLaunch = async (fn: () => void | Promise<void>) => {
+    if (user?.uid) {
+      await clearBillDraft(user.uid);
+    }
+    setActiveDraft(null);
+    await fn();
+  };
+
+  const handleCameraPhotoScan = (docType: 'invoice' | 'warranty_card' = 'invoice') => {
+    void resetAndLaunch(() => {
+      router.push({
+        pathname: '/scanner/camera',
+        params: { initialMode: 'photo', docType },
+      });
+    });
+  };
 
   const handleCameraQrScan = () => {
-    router.push({ pathname: '/scanner/camera', params: { initialMode: 'qr' } });
+    void resetAndLaunch(() => {
+      router.push({ pathname: '/scanner/camera', params: { initialMode: 'qr' } });
+    });
   };
 
-  const handleCameraPhotoScan = () => {
-    router.push({ pathname: '/scanner/camera', params: { initialMode: 'photo' } });
-  };
-
-  const handleGalleryPick = async () => {
+  const handleGalleryPick = async (docType: 'invoice' | 'warranty_card' = 'invoice') => {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
         Alert.alert(
           'Gallery Access Needed',
-          'BillKeeper needs access to your photos only to import the receipt image you choose.'
+          'BillKeeper accesses only the receipt or warranty photo you select.'
         );
         return;
       }
@@ -58,16 +59,18 @@ export default function ScanTabScreen() {
       });
 
       if (result.canceled || !result.assets[0]?.uri) return;
-      router.push({
-        pathname: '/scanner/preview',
-        params: { imageUri: result.assets[0].uri },
+      await resetAndLaunch(() => {
+        router.push({
+          pathname: '/scanner/preview',
+          params: { imageUri: result.assets[0]!.uri, docType },
+        });
       });
     } catch {
       Alert.alert('Import Failed', 'Could not open your photo gallery.');
     }
   };
 
-  const handlePdfImport = async () => {
+  const handlePdfImport = async (docType: 'invoice' | 'warranty_card' = 'invoice') => {
     if (!user?.uid) return;
     setBusy(true);
     try {
@@ -76,30 +79,32 @@ export default function ScanTabScreen() {
         copyToCacheDirectory: true,
         multiple: false,
       });
-      if (picked.canceled || !picked.assets[0]?.uri) {
-        setBusy(false);
-        return;
-      }
+      if (picked.canceled || !picked.assets[0]?.uri) return;
+
       const asset = picked.assets[0];
       const stored = await savePdfAttachment({
         uid: user.uid,
         sourceUri: asset.uri,
         originalName: asset.name,
       });
-      router.push({
-        pathname: '/scanner/processing',
-        params: {
-          mode: 'pdf',
-          localUri: stored.localUri,
-          attachmentJson: JSON.stringify({
-            attachmentId: stored.attachmentId,
-            fileName: stored.fileName,
-            mimeType: stored.mimeType,
-            sizeBytes: stored.sizeBytes,
-            kind: stored.kind,
-            createdAt: stored.createdAt,
-          }),
-        },
+
+      await resetAndLaunch(() => {
+        router.push({
+          pathname: '/scanner/processing',
+          params: {
+            mode: 'pdf',
+            docType,
+            localUri: stored.localUri,
+            attachmentJson: JSON.stringify({
+              attachmentId: stored.attachmentId,
+              fileName: stored.fileName,
+              mimeType: stored.mimeType,
+              sizeBytes: stored.sizeBytes,
+              kind: stored.kind,
+              createdAt: stored.createdAt,
+            }),
+          },
+        });
       });
     } catch (err) {
       Alert.alert(
@@ -111,248 +116,298 @@ export default function ScanTabScreen() {
     }
   };
 
+  const handleWarrantyImport = () => {
+    Alert.alert('Import Warranty Document', 'Choose how you want to add your warranty card or certificate:', [
+      { text: 'Scan with Camera', onPress: () => handleCameraPhotoScan('warranty_card') },
+      { text: 'Pick Image from Gallery', onPress: () => void handleGalleryPick('warranty_card') },
+      { text: 'Import Warranty PDF', onPress: () => void handlePdfImport('warranty_card') },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
   const handleManualEntry = () => {
-    setActiveDraft(createEmptyBillDraft());
-    router.push('/bills/new');
-  };
-
-  const handleResumeDraft = () => {
-    if (!savedDraft) return;
-    setActiveDraft(savedDraft);
-    router.push('/bills/new');
-  };
-
-  const handleDiscardDraft = async () => {
-    if (!user?.uid) return;
-    await clearBillDraft(user.uid);
-    setSavedDraft(null);
+    void resetAndLaunch(() => {
+      setActiveDraft(createEmptyBillDraft());
+      router.push('/bills/new');
+    });
   };
 
   return (
     <Screen scroll>
-      <Text style={[styles.title, { color: colors.text }]}>Add a Bill</Text>
-      <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-        Choose how you want to capture your purchase invoice and warranty details.
-      </Text>
+      <View style={styles.headerBlock}>
+        <Text style={[styles.title, { color: colors.text }]}>Add a Bill</Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          Scan receipts, invoices, QRs, or warranty cards offline.
+        </Text>
+      </View>
 
-      {savedDraft ? (
-        <Card
-          style={[
-            styles.draftCard,
-            { backgroundColor: colors.warningSoft, borderColor: colors.warning },
-          ]}
-        >
-          <View style={styles.draftHeader}>
-            <Ionicons name="document-outline" size={20} color={colors.warning} />
-            <Text style={[styles.draftTitle, { color: colors.text }]}>
-              Unsaved bill draft found
-            </Text>
+      {/* Primary Intelligent Scanner Hero */}
+      <Pressable
+        onPress={() => handleCameraPhotoScan('invoice')}
+        disabled={busy}
+        style={({ pressed }) => [
+          styles.heroScanner,
+          {
+            backgroundColor: colors.heroCard,
+            opacity: pressed ? 0.92 : 1,
+          },
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel="Scan receipt with camera"
+      >
+        <View style={styles.heroTopRow}>
+          <View style={styles.heroIconWrap}>
+            <Ionicons name="scan" size={26} color="#FFFFFF" />
           </View>
-          <Text style={[styles.draftSub, { color: colors.textSecondary }]}>
-            {savedDraft.merchantName || 'Untitled merchant'} • Resume where you left off.
-          </Text>
-          <View style={styles.draftActions}>
-            <Button title="Resume Draft" onPress={handleResumeDraft} fullWidth={false} />
-            <Button
-              title="Discard"
-              variant="ghost"
-              onPress={() => void handleDiscardDraft()}
-              fullWidth={false}
-            />
+          <View style={styles.offlineBadge}>
+            <Ionicons name="flash-outline" size={13} color="#34D399" />
+            <Text style={styles.offlineBadgeText}>On-Device OCR</Text>
           </View>
-        </Card>
-      ) : null}
+        </View>
 
-      <View style={styles.optionsList}>
-        <CaptureOptionCard
-          icon="qr-code-outline"
-          accent={colors.primary}
-          surfaceTint={colors.primarySoft}
-          title="Scan QR or Barcode"
-          description="Instant GPay-style scanner for UPI merchant QRs, GST e-invoice QRs, or product barcodes."
-          badge="Fastest"
-          onPress={handleCameraQrScan}
-        />
+        <Text style={styles.heroTitle}>Scan Receipt with Camera</Text>
+        <Text style={styles.heroSub}>
+          Auto-extracts merchant, invoice no., GSTIN, totals & warranty details
+        </Text>
 
-        <CaptureOptionCard
-          icon="camera-outline"
-          accent={colors.info}
-          surfaceTint={colors.infoSoft}
-          title="Scan Receipt with Camera"
-          description="Photograph a paper receipt with crop/rotate and offline ML Kit OCR."
-          onPress={handleCameraPhotoScan}
-        />
+        <View style={[styles.heroCta, { backgroundColor: colors.primary }]}>
+          <Ionicons name="camera-outline" size={18} color="#FFFFFF" />
+          <Text style={styles.heroCtaText}>Open Smart Scanner</Text>
+          <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+        </View>
+      </Pressable>
 
-        <CaptureOptionCard
+      {/* Compact Secondary Import Methods */}
+      <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>OTHER IMPORT METHODS</Text>
+      <View style={styles.grid}>
+        <CompactImportTile
           icon="images-outline"
+          title="Gallery Photo"
+          subtitle="Receipt image"
           accent={colors.secondary}
-          surfaceTint={colors.secondarySoft}
-          title="Select from Gallery"
-          description="Pick an existing receipt photo or screenshot from your phone and run on-device OCR."
-          onPress={() => void handleGalleryPick()}
-        />
-
-        <CaptureOptionCard
-          icon="document-text-outline"
-          accent={colors.warning}
-          surfaceTint={colors.warningSoft}
-          title="Import PDF Invoice"
-          description="Attach e-commerce or GST tax invoice PDFs. Extracts text locally where supported."
-          onPress={() => void handlePdfImport()}
+          tint={colors.secondarySoft}
+          onPress={() => void handleGalleryPick('invoice')}
           disabled={busy}
         />
-
-        <CaptureOptionCard
-          icon="create-outline"
+        <CompactImportTile
+          icon="document-text-outline"
+          title="PDF Invoice"
+          subtitle="GST & e-bills"
+          accent={colors.warning}
+          tint={colors.warningSoft}
+          onPress={() => void handlePdfImport('invoice')}
+          disabled={busy}
+        />
+        <CompactImportTile
+          icon="qr-code-outline"
+          title="QR & Barcode"
+          subtitle="Product & GST"
           accent={colors.primary}
-          surfaceTint={colors.primarySoft}
-          title="Enter Details Manually"
-          description="Type merchant, product, warranty duration, and return period directly."
-          onPress={handleManualEntry}
+          tint={colors.primarySoft}
+          onPress={handleCameraQrScan}
+          disabled={busy}
+        />
+        <CompactImportTile
+          icon="shield-checkmark-outline"
+          title="Warranty Doc"
+          subtitle="Card or PDF"
+          accent={colors.info}
+          tint={colors.infoSoft}
+          onPress={handleWarrantyImport}
+          disabled={busy}
         />
       </View>
 
-      <Card variant="muted" style={styles.privacyCard}>
-        <View style={styles.privacyRow}>
-          <Ionicons name="shield-checkmark-outline" size={20} color={colors.primary} />
-          <Text style={[styles.privacyText, { color: colors.textSecondary }]}>
-            On-device privacy: Bill photos and PDFs stay on your phone and are never uploaded to cloud storage. Only structured text syncs to Firestore.
-          </Text>
+      {/* Streamlined Manual Entry Row */}
+      <Card onPress={handleManualEntry} style={styles.manualRow}>
+        <View style={styles.manualInner}>
+          <View style={[styles.manualIcon, { backgroundColor: colors.surfaceMuted }]}>
+            <Ionicons name="create-outline" size={19} color={colors.text} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.manualTitle, { color: colors.text }]}>Enter Details Manually</Text>
+            <Text style={[styles.manualSub, { color: colors.textSecondary }]}>
+              Type merchant, items, warranty & return period
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </View>
       </Card>
+
+      <View style={styles.privacyFooter}>
+        <Ionicons name="lock-closed-outline" size={14} color={colors.textMuted} />
+        <Text style={[styles.privacyText, { color: colors.textMuted }]}>
+          Original receipt photos & PDFs stay strictly on this device.
+        </Text>
+      </View>
     </Screen>
   );
 }
 
-function CaptureOptionCard({
+function CompactImportTile({
   icon,
-  accent,
-  surfaceTint,
   title,
-  description,
-  badge,
+  subtitle,
+  accent,
+  tint,
   onPress,
   disabled,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
-  accent: string;
-  surfaceTint: string;
   title: string;
-  description: string;
-  badge?: string;
+  subtitle: string;
+  accent: string;
+  tint: string;
   onPress: () => void;
   disabled?: boolean;
 }) {
   const { colors } = useTheme();
   return (
-    <Card onPress={disabled ? undefined : onPress} style={styles.optionCard}>
-      <View style={styles.optionRow}>
-        <View style={[styles.optionIcon, { backgroundColor: surfaceTint }]}>
-          <Ionicons name={icon} size={23} color={accent} />
-        </View>
-        <View style={styles.optionText}>
-          <View style={styles.optionTitleRow}>
-            <Text style={[styles.optionTitle, { color: colors.text }]} numberOfLines={1}>
-              {title}
-            </Text>
-            {badge ? (
-              <View style={[styles.badge, { backgroundColor: colors.primarySoft }]}>
-                <Text style={[styles.badgeText, { color: colors.primary }]}>{badge}</Text>
-              </View>
-            ) : null}
-          </View>
-          <Text style={[styles.optionDesc, { color: colors.textSecondary }]}>
-            {description}
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+    <Card onPress={disabled ? undefined : onPress} style={styles.gridTile}>
+      <View style={[styles.tileIcon, { backgroundColor: tint }]}>
+        <Ionicons name={icon} size={20} color={accent} />
       </View>
+      <Text style={[styles.tileTitle, { color: colors.text }]} numberOfLines={1}>
+        {title}
+      </Text>
+      <Text style={[styles.tileSub, { color: colors.textSecondary }]} numberOfLines={1}>
+        {subtitle}
+      </Text>
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
+  headerBlock: {
+    marginTop: SPACING.xs,
+    marginBottom: SPACING.lg,
+  },
   title: {
     ...TYPOGRAPHY.display,
-    marginTop: SPACING.sm,
   },
   subtitle: {
-    ...TYPOGRAPHY.body,
-    marginTop: SPACING.xs,
-    marginBottom: SPACING.xl,
-  },
-  draftCard: {
-    marginBottom: SPACING.lg,
-    gap: SPACING.sm,
-  },
-  draftHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-  },
-  draftTitle: {
-    ...TYPOGRAPHY.h3,
-  },
-  draftSub: {
     ...TYPOGRAPHY.caption,
+    marginTop: 3,
   },
-  draftActions: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-    marginTop: SPACING.xs,
-  },
-  optionsList: {
-    gap: SPACING.md,
+  heroScanner: {
+    borderRadius: RADII.xl,
+    padding: SPACING.lg,
     marginBottom: SPACING.xl,
+    gap: SPACING.sm,
   },
-  optionCard: {
-    padding: SPACING.md + 2,
-  },
-  optionRow: {
+  heroTopRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: SPACING.md,
+    marginBottom: SPACING.xs,
   },
-  optionIcon: {
+  heroIconWrap: {
     width: 46,
     height: 46,
+    borderRadius: RADII.md,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  offlineBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADII.full,
+  },
+  offlineBadgeText: {
+    color: '#E2E8F0',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  heroTitle: {
+    color: '#FFFFFF',
+    ...TYPOGRAPHY.h1,
+  },
+  heroSub: {
+    color: '#CBD5E1',
+    ...TYPOGRAPHY.caption,
+    lineHeight: 19,
+  },
+  heroCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.sm,
+    height: 48,
+    borderRadius: RADII.md,
+    marginTop: SPACING.sm,
+  },
+  heroCtaText: {
+    color: '#FFFFFF',
+    ...TYPOGRAPHY.bodyMedium,
+    fontWeight: '700',
+  },
+  sectionLabel: {
+    ...TYPOGRAPHY.small,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+    marginBottom: SPACING.sm,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.sm + 2,
+    marginBottom: SPACING.md,
+  },
+  gridTile: {
+    width: '48.2%',
+    padding: SPACING.md,
+    gap: 4,
+  },
+  tileIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: RADII.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  tileTitle: {
+    ...TYPOGRAPHY.h3,
+  },
+  tileSub: {
+    ...TYPOGRAPHY.small,
+  },
+  manualRow: {
+    padding: SPACING.md,
+    marginBottom: SPACING.lg,
+  },
+  manualInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  manualIcon: {
+    width: 38,
+    height: 38,
     borderRadius: RADII.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  optionText: {
-    flex: 1,
-    gap: 4,
+  manualTitle: {
+    ...TYPOGRAPHY.bodyMedium,
+    fontWeight: '600',
   },
-  optionTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-  },
-  optionTitle: {
-    ...TYPOGRAPHY.h3,
-  },
-  badge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: RADII.full,
-  },
-  badgeText: {
+  manualSub: {
     ...TYPOGRAPHY.small,
   },
-  optionDesc: {
-    ...TYPOGRAPHY.caption,
-  },
-  privacyCard: {
-    padding: SPACING.md,
-  },
-  privacyRow: {
+  privacyFooter: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: SPACING.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingBottom: SPACING.xl,
   },
   privacyText: {
-    ...TYPOGRAPHY.caption,
-    flex: 1,
+    ...TYPOGRAPHY.small,
   },
 });

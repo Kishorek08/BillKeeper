@@ -1,0 +1,9 @@
+{
+  "file": "receipts/receipt-05-supermarket.png",
+  "merchant": "Sample FreshBasket Mart",
+  "product": "Organic Basmati Rice 5Kg",
+  "invoiceNumber": "FB-112904",
+  "purchaseDate": "2026-12-19",
+  "currency": "INR",
+  "totalAmount": 1075
+}

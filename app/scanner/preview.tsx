@@ -12,9 +12,10 @@ import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
 
 export default function AttachmentPreviewScreen() {
   const { colors } = useTheme();
-  const { imageUri, appendToBillDraft } = useLocalSearchParams<{
+  const { imageUri, appendToBillDraft, docType } = useLocalSearchParams<{
     imageUri: string;
     appendToBillDraft?: string;
+    docType?: 'invoice' | 'warranty_card';
   }>();
   const user = useAuthStore((s) => s.user);
   const activeDraft = useVaultStore((s) => s.activeDraft);
@@ -115,6 +116,7 @@ export default function AttachmentPreviewScreen() {
           mode: 'image',
           localUri: saved.localUri,
           attachmentJson: JSON.stringify(meta),
+          ...(docType ? { docType } : {}),
         },
       });
     } catch (err) {
@@ -201,6 +203,7 @@ export default function AttachmentPreviewScreen() {
               params: {
                 initialMode: 'photo',
                 ...(appendToBillDraft ? { appendToBillDraft } : {}),
+                ...(docType ? { docType } : {}),
               },
             })
           }

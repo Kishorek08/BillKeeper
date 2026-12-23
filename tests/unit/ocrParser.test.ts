@@ -64,4 +64,22 @@ describe('ocrParser for Indian invoices', () => {
     expect(parsed.totalAmountPaise.confidence).toBe('missing');
     expect(parsed.warnings.length).toBeGreaterThan(0);
   });
+
+  it('distinguishes invoice date vs printed date, phone vs invoice no., and tax % vs warranty months', () => {
+    const tricky = `
+Sample Store India
+Phone: 9820112233
+Printed On: 22/12/2026
+Invoice Date: 09/11/2026
+Sub Total: Rs. 10,000.00
+CGST 9%: Rs. 900.00
+SGST 9%: Rs. 900.00
+Grand Total: Rs. 11,800.00
+`;
+    const parsed = parseInvoiceOcrText(tricky, 'image_mlkit');
+    expect(parsed.purchaseDate.value).toBe('2026-11-09');
+    expect(parsed.invoiceNumber.value).toBeNull();
+    expect(parsed.totalAmountPaise.value).toBe(1180000);
+    expect(parsed.warrantyMonths?.value).toBeNull();
+  });
 });

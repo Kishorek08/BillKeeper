@@ -1,0 +1,10 @@
+{
+  "file": "invoices/invoice-07-separate-tax.pdf",
+  "merchant": "Sample Metro Kitchen Studio",
+  "product": "Havells 750W Mixer Grinder",
+  "invoiceNumber": "MK-2026-771",
+  "purchaseDate": "2026-12-07",
+  "currency": "INR",
+  "totalAmount": 4500,
+  "gstin": "33AABCM4412N1Z1"
+}

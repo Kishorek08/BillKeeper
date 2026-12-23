@@ -60,4 +60,21 @@ describe('GPay-style QR & Barcode Parser', () => {
     expect(parsed.totalAmountPaise).toBe(249900);
     expect(parsed.purchaseDate).toBe('2026-12-10');
   });
+
+  it('extracts brand, serial, and MTM model from manufacturer warranty QRs like Lenovo Support', () => {
+    const parsed = parseScannedCode(
+      'https://support.lenovo.com/qrcode?sn=YX0FZW37&mtm=83HR000YIN',
+      'qr'
+    );
+    expect(parsed.kind).toBe('warranty_qr');
+    expect(parsed.brand).toBe('Lenovo');
+    expect(parsed.merchantName).toBeUndefined();
+    expect(parsed.serialNumber).toBe('YX0FZW37');
+    expect(parsed.modelNumber).toBe('83HR000YIN');
+
+    const draft = buildDraftFromQr(parsed);
+    expect(draft.products[0]?.brand).toBe('Lenovo');
+    expect(draft.products[0]?.serialNumber).toBe('YX0FZW37');
+    expect(draft.products[0]?.modelNumber).toBe('83HR000YIN');
+  });
 });

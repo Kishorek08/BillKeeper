@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Badge, Button, Card, EmptyState, Screen, SegmentedControl } from '@/components/ui';
@@ -56,19 +56,12 @@ export default function ClaimsDashboardScreen() {
   return (
     <Screen contentContainerStyle={styles.container}>
       <View style={styles.header}>
-        <View>
+        <View style={{ flex: 1 }}>
           <Text style={[styles.title, { color: colors.text }]}>Service Claims</Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Track warranty repairs, replacements & service centre visits
+            Track warranty repairs, replacements & service visits
           </Text>
         </View>
-        <Pressable
-          onPress={() => router.push('/claims/new')}
-          style={[styles.iconBtn, { backgroundColor: colors.primary, borderColor: colors.primary }]}
-          accessibilityLabel="Create new claim"
-        >
-          <Ionicons name="add" size={22} color="#FFFFFF" />
-        </Pressable>
       </View>
 
       <View style={styles.summaryRow}>
@@ -146,6 +139,14 @@ export default function ClaimsDashboardScreen() {
         }
         ListFooterComponent={
           <View style={styles.footerWrap}>
+            {visibleClaims.length > 0 ? (
+              <Button
+                title="Log New Service Claim"
+                onPress={() => router.push('/claims/new')}
+                leftIcon={<Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />}
+                style={{ marginBottom: SPACING.md }}
+              />
+            ) : null}
             <Card style={[styles.complaintPromo, { borderColor: `${colors.primary}30` }]}>
               <View style={styles.promoRow}>
                 <View style={[styles.promoIcon, { backgroundColor: colors.primarySoft }]}>
@@ -153,15 +154,15 @@ export default function ClaimsDashboardScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.promoTitle, { color: colors.text }]}>
-                    Smart Complaint Generator
+                    Smart Complaint Assistant
                   </Text>
                   <Text style={[styles.promoSub, { color: colors.textSecondary }]}>
-                    Draft accurate warranty or refund complaints with AI or offline templates.
+                    Draft accurate warranty, refund, or follow-up letters automatically.
                   </Text>
                 </View>
               </View>
               <Button
-                title="Open Smart Complaint Generator"
+                title="Open Complaint Assistant"
                 variant="outline"
                 onPress={() => router.push('/claims/complaint')}
                 leftIcon={<Ionicons name="document-text-outline" size={18} color={colors.primary} />}
@@ -200,10 +201,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
   },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: SPACING.sm,
+    marginTop: SPACING.xs,
     marginBottom: SPACING.md,
   },
   title: {
@@ -212,14 +210,6 @@ const styles = StyleSheet.create({
   subtitle: {
     ...TYPOGRAPHY.caption,
     marginTop: 2,
-  },
-  iconBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: RADII.full,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   summaryRow: {
     flexDirection: 'row',

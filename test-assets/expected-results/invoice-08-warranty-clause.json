@@ -1,0 +1,11 @@
+{
+  "file": "invoices/invoice-08-warranty-clause.pdf",
+  "merchant": "Sample CoolAir Systems",
+  "product": "Daikin 1.5 Ton Split AC",
+  "invoiceNumber": "CA-2026-660",
+  "purchaseDate": "2026-09-19",
+  "currency": "INR",
+  "totalAmount": 38500,
+  "warrantyMonths": 12,
+  "expectedWarrantyExpiry": "2027-09-19"
+}

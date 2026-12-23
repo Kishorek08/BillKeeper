@@ -1,8 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Badge, Button, Card, Screen, SegmentedControl } from '@/components/ui';
+import { Badge, BottomSheetModal, Button, Card, Input, Screen } from '@/components/ui';
 import { CLAIM_STATUS_LABELS } from '@/constants/config';
 import {
   AnalyticsRangeKey,
@@ -22,54 +30,35 @@ import { useAuthStore } from '@/store/authStore';
 import { useVaultStore } from '@/store/vaultStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
-import { formatDateIN, formatINR } from '@/utils/formatters';
+import {
+  formatDateIN,
+  formatINR,
+  getTodayCalendarDate,
+  normalizeToCalendarDate,
+} from '@/utils/formatters';
 
 type ExportFormat = 'pdf' | 'csv';
 type PdfReportType = 'history' | 'warranty' | 'bill' | 'product' | 'claim';
 
 const PERIOD_OPTIONS: { key: AnalyticsRangeKey; label: string }[] = [
-  { key: 'all_time', label: 'All Time' },
-  { key: 'this_year', label: 'This Year' },
-  { key: 'last_3_months', label: '3 Months' },
   { key: 'this_month', label: 'This Month' },
+  { key: 'last_month', label: 'Last Month' },
+  { key: 'last_3_months', label: '3 Months' },
+  { key: 'this_year', label: 'This Year' },
+  { key: 'all_time', label: 'All Time' },
+  { key: 'custom', label: 'Custom' },
 ];
 
 const REPORT_TYPES: {
   key: PdfReportType;
-  title: string;
-  subtitle: string;
+  label: string;
   icon: keyof typeof Ionicons.glyphMap;
 }[] = [
-  {
-    key: 'history',
-    title: 'Purchase History',
-    subtitle: 'Full ledger + category spend',
-    icon: 'receipt-outline',
-  },
-  {
-    key: 'warranty',
-    title: 'Warranty Summary',
-    subtitle: 'Coverage status & expiries',
-    icon: 'shield-checkmark-outline',
-  },
-  {
-    key: 'bill',
-    title: 'Single Bill Dossier',
-    subtitle: 'Invoice + original image',
-    icon: 'document-attach-outline',
-  },
-  {
-    key: 'product',
-    title: 'Product Certificate',
-    subtitle: 'Serial & warranty proof',
-    icon: 'ribbon-outline',
-  },
-  {
-    key: 'claim',
-    title: 'Service Claim Log',
-    subtitle: 'Issue summary & status',
-    icon: 'construct-outline',
-  },
+  { key: 'history', label: 'Purchase History', icon: 'receipt-outline' },
+  { key: 'warranty', label: 'Warranty Summary', icon: 'shield-checkmark-outline' },
+  { key: 'bill', label: 'Single Bill', icon: 'document-attach-outline' },
+  { key: 'product', label: 'Product Proof', icon: 'ribbon-outline' },
+  { key: 'claim', label: 'Service Claim', icon: 'construct-outline' },
 ];
 
 export default function PdfExportScreen() {
@@ -83,7 +72,17 @@ export default function PdfExportScreen() {
   const [format, setFormat] = useState<ExportFormat>('pdf');
   const [reportType, setReportType] = useState<PdfReportType>('history');
   const [period, setPeriod] = useState<AnalyticsRangeKey>('all_time');
+  const [customStart, setCustomStart] = useState('');
+  const [customEnd, setCustomEnd] = useState(getTodayCalendarDate());
+  const [customSheetOpen, setCustomSheetOpen] = useState(false);
+  const [draftStart, setDraftStart] = useState('');
+  const [draftEnd, setDraftEnd] = useState(getTodayCalendarDate());
+  const [customError, setCustomError] = useState<string | null>(null);
+
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
+  const [catSheetOpen, setCatSheetOpen] = useState(false);
+  const [catSearch, setCatSearch] = useState('');
+
   const [selectedBillId, setSelectedBillId] = useState<string | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [selectedClaimId, setSelectedClaimId] = useState<string | null>(null);
@@ -104,11 +103,18 @@ export default function PdfExportScreen() {
   const effectiveClaim =
     activeClaims.find((c) => c.id === selectedClaimId) ?? activeClaims[0] ?? null;
 
+  const isAggregateReport = format === 'csv' || reportType === 'history' || reportType === 'warranty';
+
+  const rangeBounds = useMemo(() => {
+    const startNorm = customStart.trim() ? normalizeToCalendarDate(customStart) : null;
+    const endNorm = customEnd.trim() ? normalizeToCalendarDate(customEnd) : null;
+    return resolveRangeBounds(period, undefined, startNorm, endNorm);
+  }, [period, customStart, customEnd]);
+
   const filteredBills = useMemo(() => {
-    const bounds = resolveRangeBounds(period);
     return activeBills.filter((b) => {
-      if (bounds.startDate && b.purchaseDate < bounds.startDate) return false;
-      if (bounds.endDate && b.purchaseDate > bounds.endDate) return false;
+      if (rangeBounds.startDate && b.purchaseDate < rangeBounds.startDate) return false;
+      if (rangeBounds.endDate && b.purchaseDate > rangeBounds.endDate) return false;
       if (
         selectedCategoryIds.length > 0 &&
         !selectedCategoryIds.includes(b.primaryCategoryId)
@@ -117,7 +123,7 @@ export default function PdfExportScreen() {
       }
       return true;
     });
-  }, [activeBills, period, selectedCategoryIds]);
+  }, [activeBills, rangeBounds, selectedCategoryIds]);
 
   const filteredBillIds = useMemo(
     () => new Set(filteredBills.map((b) => b.id)),
@@ -126,20 +132,48 @@ export default function PdfExportScreen() {
 
   const filteredProducts = useMemo(() => {
     if (period === 'all_time' && selectedCategoryIds.length === 0) return activeProducts;
-    const bounds = resolveRangeBounds(period);
     return activeProducts.filter(
       (p) =>
         filteredBillIds.has(p.billId) ||
         (selectedCategoryIds.length === 0 &&
-          (!bounds.startDate || p.purchaseDate >= bounds.startDate) &&
-          (!bounds.endDate || p.purchaseDate <= bounds.endDate))
+          (!rangeBounds.startDate || p.purchaseDate >= rangeBounds.startDate) &&
+          (!rangeBounds.endDate || p.purchaseDate <= rangeBounds.endDate))
     );
-  }, [activeProducts, filteredBillIds, period, selectedCategoryIds]);
+  }, [activeProducts, filteredBillIds, period, rangeBounds, selectedCategoryIds]);
 
   const toggleCategory = (catId: string) => {
     setSelectedCategoryIds((prev) =>
       prev.includes(catId) ? prev.filter((x) => x !== catId) : [...prev, catId]
     );
+  };
+
+  const handleSelectPeriod = (key: AnalyticsRangeKey) => {
+    if (key === 'custom') {
+      setDraftStart(customStart || '2026-01-01');
+      setDraftEnd(customEnd || getTodayCalendarDate());
+      setCustomError(null);
+      setCustomSheetOpen(true);
+      return;
+    }
+    setPeriod(key);
+  };
+
+  const handleApplyCustomRange = () => {
+    const normStart = normalizeToCalendarDate(draftStart.trim());
+    const normEnd = normalizeToCalendarDate(draftEnd.trim());
+    if (!normStart || !normEnd) {
+      setCustomError('Enter valid dates as YYYY-MM-DD or DD/MM/YYYY.');
+      return;
+    }
+    if (normStart > normEnd) {
+      setCustomError('Start date cannot be after end date.');
+      return;
+    }
+    setCustomStart(normStart);
+    setCustomEnd(normEnd);
+    setPeriod('custom');
+    setCustomError(null);
+    setCustomSheetOpen(false);
   };
 
   const missingAttachmentsCount = useMemo(() => {
@@ -159,14 +193,24 @@ export default function PdfExportScreen() {
     return missing;
   }, [user, reportType, effectiveBill, effectiveProduct, activeBills, filteredBills]);
 
+  const periodDisplayLabel = useMemo(() => {
+    if (period === 'custom' && rangeBounds.startDate && rangeBounds.endDate) {
+      return `${formatDateIN(rangeBounds.startDate)} – ${formatDateIN(rangeBounds.endDate)}`;
+    }
+    return PERIOD_OPTIONS.find((o) => o.key === period)?.label ?? 'All Time';
+  }, [period, rangeBounds]);
+
   const summary = useMemo(() => {
     const totalFilteredPaise = filteredBills.reduce((sum, b) => sum + b.totalAmountPaise, 0);
     if (format === 'csv') {
       return {
-        records: `${filteredBills.length} bills`,
+        records: `${filteredBills.length} ${filteredBills.length === 1 ? 'bill' : 'bills'}`,
         value: formatINR(totalFilteredPaise),
-        period: PERIOD_OPTIONS.find((o) => o.key === period)?.label ?? 'All Time',
         canExport: filteredBills.length > 0,
+        emptyReason:
+          filteredBills.length === 0
+            ? 'No bills match the selected date range or categories.'
+            : null,
       };
     }
     switch (reportType) {
@@ -174,8 +218,11 @@ export default function PdfExportScreen() {
         return {
           records: `${filteredBills.length} ${filteredBills.length === 1 ? 'bill' : 'bills'}`,
           value: formatINR(totalFilteredPaise),
-          period: PERIOD_OPTIONS.find((o) => o.key === period)?.label ?? 'All Time',
           canExport: filteredBills.length > 0,
+          emptyReason:
+            filteredBills.length === 0
+              ? 'No bills match the selected date range or categories.'
+              : null,
         };
       case 'warranty':
         return {
@@ -183,15 +230,18 @@ export default function PdfExportScreen() {
           value: formatINR(
             filteredProducts.reduce((sum, p) => sum + p.unitPricePaise * p.quantity, 0)
           ),
-          period: PERIOD_OPTIONS.find((o) => o.key === period)?.label ?? 'All Time',
           canExport: filteredProducts.length > 0,
+          emptyReason:
+            filteredProducts.length === 0
+              ? 'No products match the selected filters.'
+              : null,
         };
       case 'bill':
         return {
           records: effectiveBill ? effectiveBill.merchantName : 'No bill selected',
           value: effectiveBill ? formatINR(effectiveBill.totalAmountPaise) : '₹0',
-          period: effectiveBill ? formatDateIN(effectiveBill.purchaseDate) : '—',
           canExport: Boolean(effectiveBill && user?.uid),
+          emptyReason: !effectiveBill ? 'Save at least one bill before exporting.' : null,
         };
       case 'product':
         return {
@@ -199,15 +249,15 @@ export default function PdfExportScreen() {
           value: effectiveProduct
             ? formatINR(effectiveProduct.unitPricePaise * effectiveProduct.quantity)
             : '₹0',
-          period: effectiveProduct ? formatDateIN(effectiveProduct.purchaseDate) : '—',
           canExport: Boolean(effectiveProduct && user?.uid),
+          emptyReason: !effectiveProduct ? 'No saved products available to export.' : null,
         };
       case 'claim':
         return {
           records: effectiveClaim ? effectiveClaim.problemTitle : 'No claim selected',
           value: effectiveClaim ? CLAIM_STATUS_LABELS[effectiveClaim.status] : '—',
-          period: effectiveClaim ? formatDateIN(effectiveClaim.claimDate) : '—',
           canExport: Boolean(effectiveClaim),
+          emptyReason: !effectiveClaim ? 'No service claims recorded yet.' : null,
         };
     }
   }, [
@@ -218,7 +268,6 @@ export default function PdfExportScreen() {
     effectiveBill,
     effectiveProduct,
     effectiveClaim,
-    period,
     user?.uid,
   ]);
 
@@ -228,7 +277,7 @@ export default function PdfExportScreen() {
     const meta = {
       userName: user?.displayName,
       userEmail: user?.email,
-      periodLabel: PERIOD_OPTIONS.find((o) => o.key === period)?.label ?? 'All Time',
+      periodLabel: periodDisplayLabel,
       reportRef: generateReportReferenceId(),
     };
 
@@ -241,7 +290,7 @@ export default function PdfExportScreen() {
         });
         setStatusMessage({
           tone: 'success',
-          text: `CSV exported cleanly (${filteredBills.length} bills, UTF-8 with ₹ support).`,
+          text: `CSV exported (${filteredBills.length} bills, UTF-8 with ₹ formatting).`,
         });
         return;
       }
@@ -287,7 +336,7 @@ export default function PdfExportScreen() {
 
       setStatusMessage({
         tone: 'success',
-        text: `A4 PDF generated (Ref: ${meta.reportRef}) and ready to save or share.`,
+        text: `PDF generated (Ref: ${meta.reportRef}) and ready to save or share.`,
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to generate report.';
@@ -297,6 +346,12 @@ export default function PdfExportScreen() {
       setBusy(false);
     }
   };
+
+  const searchedCategories = useMemo(() => {
+    const q = catSearch.trim().toLowerCase();
+    if (!q) return categories;
+    return categories.filter((c) => c.name.toLowerCase().includes(q));
+  }, [categories, catSearch]);
 
   return (
     <Screen scroll>
@@ -308,24 +363,67 @@ export default function PdfExportScreen() {
         <View style={{ width: 24 }} />
       </View>
 
-      {/* Format Selection */}
-      <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>EXPORT FORMAT</Text>
-      <View style={styles.segmentWrap}>
-        <SegmentedControl
-          value={format}
-          onChange={setFormat}
-          options={[
-            { key: 'pdf', label: 'A4 PDF Document' },
-            { key: 'csv', label: 'CSV Spreadsheet' },
-          ]}
-        />
+      {/* 1. Format */}
+      <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>1. REPORT FORMAT</Text>
+      <View style={styles.formatList}>
+        {[
+          {
+            key: 'pdf' as const,
+            title: 'PDF Report (A4)',
+            sub: 'Branded statement with tables, warranties & receipt images',
+            icon: 'document-text-outline' as const,
+          },
+          {
+            key: 'csv' as const,
+            title: 'CSV Spreadsheet',
+            sub: 'Excel-ready purchase data with INR totals & GSTIN',
+            icon: 'grid-outline' as const,
+          },
+        ].map((item) => {
+          const selected = format === item.key;
+          return (
+            <Pressable
+              key={item.key}
+              onPress={() => setFormat(item.key)}
+              style={[
+                styles.formatRow,
+                {
+                  backgroundColor: selected ? colors.primarySoft : colors.surface,
+                  borderColor: selected ? colors.primary : colors.border,
+                },
+              ]}
+            >
+              <View style={[styles.formatIcon, { backgroundColor: colors.surfaceMuted }]}>
+                <Ionicons
+                  name={item.icon}
+                  size={20}
+                  color={selected ? colors.primary : colors.textSecondary}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.formatTitle, { color: colors.text }]}>{item.title}</Text>
+                <Text style={[styles.formatSub, { color: colors.textSecondary }]}>{item.sub}</Text>
+              </View>
+              <Ionicons
+                name={selected ? 'radio-button-on' : 'radio-button-off'}
+                size={20}
+                color={selected ? colors.primary : colors.textMuted}
+              />
+            </Pressable>
+          );
+        })}
       </View>
 
-      {/* PDF Report Type */}
+      {/* PDF Report Type Chips */}
       {format === 'pdf' ? (
         <>
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>REPORT TYPE</Text>
-          <View style={styles.typeGrid}>
+          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>2. DOCUMENT TYPE</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.hScroll}
+            contentContainerStyle={styles.chipRow}
+          >
             {REPORT_TYPES.map((item) => {
               const selected = reportType === item.key;
               return (
@@ -333,43 +431,43 @@ export default function PdfExportScreen() {
                   key={item.key}
                   onPress={() => setReportType(item.key)}
                   style={[
-                    styles.typeCard,
+                    styles.pillChip,
                     {
-                      backgroundColor: selected ? colors.primarySoft : colors.surface,
+                      backgroundColor: selected ? colors.primary : colors.surface,
                       borderColor: selected ? colors.primary : colors.border,
                     },
                   ]}
                 >
-                  <View style={styles.typeTop}>
-                    <Ionicons
-                      name={item.icon}
-                      size={20}
-                      color={selected ? colors.primary : colors.textSecondary}
-                    />
-                    {selected ? (
-                      <Ionicons name="checkmark-circle" size={17} color={colors.primary} />
-                    ) : null}
-                  </View>
-                  <Text style={[styles.typeTitle, { color: colors.text }]} numberOfLines={1}>
-                    {item.title}
-                  </Text>
-                  <Text style={[styles.typeSub, { color: colors.textSecondary }]} numberOfLines={1}>
-                    {item.subtitle}
+                  <Ionicons
+                    name={item.icon}
+                    size={15}
+                    color={selected ? '#FFFFFF' : colors.primary}
+                  />
+                  <Text
+                    style={[
+                      styles.chipText,
+                      { color: selected ? '#FFFFFF' : colors.text },
+                    ]}
+                  >
+                    {item.label}
                   </Text>
                 </Pressable>
               );
             })}
-          </View>
+          </ScrollView>
         </>
       ) : null}
 
-      {/* Filters for Aggregate Reports */}
-      {format === 'csv' || reportType === 'history' || reportType === 'warranty' ? (
-        <Card style={styles.configCard}>
-          <Text style={[styles.configHeading, { color: colors.text }]}>Date Range & Categories</Text>
+      {/* 3 & 4: Date Range & Categories for Aggregate Exports */}
+      {isAggregateReport ? (
+        <>
+          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+            {format === 'pdf' ? '3. DATE RANGE' : '2. DATE RANGE'}
+          </Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            style={styles.hScroll}
             contentContainerStyle={styles.chipRow}
           >
             {PERIOD_OPTIONS.map((opt) => {
@@ -377,15 +475,22 @@ export default function PdfExportScreen() {
               return (
                 <Pressable
                   key={opt.key}
-                  onPress={() => setPeriod(opt.key)}
+                  onPress={() => handleSelectPeriod(opt.key)}
                   style={[
-                    styles.chip,
+                    styles.pillChip,
                     {
-                      backgroundColor: selected ? colors.primary : colors.surfaceMuted,
+                      backgroundColor: selected ? colors.primary : colors.surface,
                       borderColor: selected ? colors.primary : colors.border,
                     },
                   ]}
                 >
+                  {opt.key === 'custom' ? (
+                    <Ionicons
+                      name="calendar-outline"
+                      size={14}
+                      color={selected ? '#FFFFFF' : colors.primary}
+                    />
+                  ) : null}
                   <Text
                     style={[
                       styles.chipText,
@@ -398,34 +503,78 @@ export default function PdfExportScreen() {
               );
             })}
           </ScrollView>
+          {period === 'custom' ? (
+            <Pressable
+              onPress={() => handleSelectPeriod('custom')}
+              style={[
+                styles.selectedRangePill,
+                { backgroundColor: colors.primarySoft, borderColor: `${colors.primary}40` },
+              ]}
+            >
+              <Ionicons name="calendar-outline" size={15} color={colors.primary} />
+              <Text style={[styles.selectedRangeText, { color: colors.primary }]}>
+                {periodDisplayLabel} (Tap to edit)
+              </Text>
+            </Pressable>
+          ) : null}
 
-          <Text style={[styles.subLabel, { color: colors.textSecondary }]}>
-            Filter Categories (optional — tap to include)
-          </Text>
-          <View style={styles.catWrap}>
+          <View style={styles.catSectionHeader}>
+            <Text style={[styles.sectionLabelNoMargin, { color: colors.textSecondary }]}>
+              {format === 'pdf' ? '4. CATEGORIES' : '3. CATEGORIES'}
+              {selectedCategoryIds.length > 0 ? ` (${selectedCategoryIds.length} selected)` : ' (All)'}
+            </Text>
+            <Pressable onPress={() => setCatSheetOpen(true)} hitSlop={8}>
+              <Text style={[styles.manageLink, { color: colors.primary }]}>Select Multi</Text>
+            </Pressable>
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.hScroll}
+            contentContainerStyle={styles.chipRow}
+          >
+            <Pressable
+              onPress={() => setSelectedCategoryIds([])}
+              style={[
+                styles.pillChip,
+                {
+                  backgroundColor: selectedCategoryIds.length === 0 ? colors.primary : colors.surface,
+                  borderColor: selectedCategoryIds.length === 0 ? colors.primary : colors.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.chipText,
+                  { color: selectedCategoryIds.length === 0 ? '#FFFFFF' : colors.textSecondary },
+                ]}
+              >
+                All Categories
+              </Text>
+            </Pressable>
             {categories.map((cat) => {
-              const checked = selectedCategoryIds.includes(cat.id);
+              const selected = selectedCategoryIds.includes(cat.id);
               return (
                 <Pressable
                   key={cat.id}
                   onPress={() => toggleCategory(cat.id)}
                   style={[
-                    styles.checkPill,
+                    styles.pillChip,
                     {
-                      backgroundColor: checked ? colors.primarySoft : colors.surfaceMuted,
-                      borderColor: checked ? colors.primary : colors.border,
+                      backgroundColor: selected ? colors.primary : colors.surface,
+                      borderColor: selected ? colors.primary : colors.border,
                     },
                   ]}
                 >
                   <Ionicons
-                    name={checked ? 'checkbox' : 'square-outline'}
-                    size={15}
-                    color={checked ? colors.primary : colors.textMuted}
+                    name={(cat.icon as keyof typeof Ionicons.glyphMap) || 'cube-outline'}
+                    size={14}
+                    color={selected ? '#FFFFFF' : cat.color}
                   />
                   <Text
                     style={[
-                      styles.checkText,
-                      { color: checked ? colors.primary : colors.textSecondary },
+                      styles.chipText,
+                      { color: selected ? '#FFFFFF' : colors.textSecondary },
                     ]}
                   >
                     {cat.name}
@@ -433,155 +582,132 @@ export default function PdfExportScreen() {
                 </Pressable>
               );
             })}
-          </View>
-        </Card>
+          </ScrollView>
+        </>
       ) : null}
 
-      {/* Individual Record Picker */}
+      {/* Single Record Pickers */}
       {format === 'pdf' && reportType === 'bill' ? (
-        <Card style={styles.configCard}>
-          <Text style={[styles.configHeading, { color: colors.text }]}>Select Bill Record</Text>
-          <View style={styles.pickerList}>
-            {activeBills.slice(0, 12).map((b) => {
-              const selected = effectiveBill?.id === b.id;
-              return (
-                <Pressable
-                  key={b.id}
-                  onPress={() => setSelectedBillId(b.id)}
-                  style={[
-                    styles.pickerRow,
-                    {
-                      backgroundColor: selected ? colors.primarySoft : colors.surfaceMuted,
-                      borderColor: selected ? colors.primary : colors.border,
-                    },
-                  ]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.pickerTitle, { color: colors.text }]} numberOfLines={1}>
-                      {b.merchantName}
-                    </Text>
-                    <Text style={[styles.pickerSub, { color: colors.textSecondary }]}>
-                      {formatDateIN(b.purchaseDate)}
-                      {b.invoiceNumber ? ` • #${b.invoiceNumber}` : ''}
-                    </Text>
-                  </View>
-                  <Text style={[styles.pickerAmt, { color: colors.text }]}>
-                    {formatINR(b.totalAmountPaise)}
+        <Card style={styles.pickerCard}>
+          <Text style={[styles.pickerHeading, { color: colors.text }]}>Select Bill</Text>
+          {activeBills.slice(0, 12).map((b) => {
+            const selected = effectiveBill?.id === b.id;
+            return (
+              <Pressable
+                key={b.id}
+                onPress={() => setSelectedBillId(b.id)}
+                style={[
+                  styles.pickerRow,
+                  {
+                    backgroundColor: selected ? colors.primarySoft : colors.surfaceMuted,
+                    borderColor: selected ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.pickerTitle, { color: colors.text }]} numberOfLines={1}>
+                    {b.merchantName}
                   </Text>
-                </Pressable>
-              );
-            })}
-            {activeBills.length === 0 ? (
-              <Text style={[styles.emptyHint, { color: colors.textMuted }]}>
-                No saved bills available yet.
-              </Text>
-            ) : null}
-          </View>
+                  <Text style={[styles.pickerSub, { color: colors.textSecondary }]}>
+                    {formatDateIN(b.purchaseDate)}
+                    {b.invoiceNumber ? ` • #${b.invoiceNumber}` : ''}
+                  </Text>
+                </View>
+                <Text style={[styles.pickerAmt, { color: colors.text }]}>
+                  {formatINR(b.totalAmountPaise)}
+                </Text>
+              </Pressable>
+            );
+          })}
         </Card>
       ) : null}
 
       {format === 'pdf' && reportType === 'product' ? (
-        <Card style={styles.configCard}>
-          <Text style={[styles.configHeading, { color: colors.text }]}>Select Product</Text>
-          <View style={styles.pickerList}>
-            {activeProducts.slice(0, 12).map((p) => {
-              const selected = effectiveProduct?.id === p.id;
-              return (
-                <Pressable
-                  key={p.id}
-                  onPress={() => setSelectedProductId(p.id)}
-                  style={[
-                    styles.pickerRow,
-                    {
-                      backgroundColor: selected ? colors.primarySoft : colors.surfaceMuted,
-                      borderColor: selected ? colors.primary : colors.border,
-                    },
-                  ]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.pickerTitle, { color: colors.text }]} numberOfLines={1}>
-                      {p.name}
-                    </Text>
-                    <Text style={[styles.pickerSub, { color: colors.textSecondary }]}>
-                      {formatDateIN(p.purchaseDate)}
-                    </Text>
-                  </View>
-                  <Text style={[styles.pickerAmt, { color: colors.text }]}>
-                    {formatINR(p.unitPricePaise * p.quantity)}
+        <Card style={styles.pickerCard}>
+          <Text style={[styles.pickerHeading, { color: colors.text }]}>Select Product</Text>
+          {activeProducts.slice(0, 12).map((p) => {
+            const selected = effectiveProduct?.id === p.id;
+            return (
+              <Pressable
+                key={p.id}
+                onPress={() => setSelectedProductId(p.id)}
+                style={[
+                  styles.pickerRow,
+                  {
+                    backgroundColor: selected ? colors.primarySoft : colors.surfaceMuted,
+                    borderColor: selected ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.pickerTitle, { color: colors.text }]} numberOfLines={1}>
+                    {p.name}
                   </Text>
-                </Pressable>
-              );
-            })}
-            {activeProducts.length === 0 ? (
-              <Text style={[styles.emptyHint, { color: colors.textMuted }]}>
-                No products saved yet.
-              </Text>
-            ) : null}
-          </View>
+                  <Text style={[styles.pickerSub, { color: colors.textSecondary }]}>
+                    {formatDateIN(p.purchaseDate)}
+                  </Text>
+                </View>
+                <Text style={[styles.pickerAmt, { color: colors.text }]}>
+                  {formatINR(p.unitPricePaise * p.quantity)}
+                </Text>
+              </Pressable>
+            );
+          })}
         </Card>
       ) : null}
 
       {format === 'pdf' && reportType === 'claim' ? (
-        <Card style={styles.configCard}>
-          <Text style={[styles.configHeading, { color: colors.text }]}>Select Service Claim</Text>
-          <View style={styles.pickerList}>
-            {activeClaims.slice(0, 12).map((c) => {
-              const selected = effectiveClaim?.id === c.id;
-              return (
-                <Pressable
-                  key={c.id}
-                  onPress={() => setSelectedClaimId(c.id)}
-                  style={[
-                    styles.pickerRow,
-                    {
-                      backgroundColor: selected ? colors.primarySoft : colors.surfaceMuted,
-                      borderColor: selected ? colors.primary : colors.border,
-                    },
-                  ]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.pickerTitle, { color: colors.text }]} numberOfLines={1}>
-                      {c.problemTitle}
-                    </Text>
-                    <Text style={[styles.pickerSub, { color: colors.textSecondary }]}>
-                      {c.productNameSnapshot} • {CLAIM_STATUS_LABELS[c.status]}
-                    </Text>
-                  </View>
-                  <Ionicons
-                    name={selected ? 'checkmark-circle' : 'chevron-forward'}
-                    size={18}
-                    color={selected ? colors.primary : colors.textMuted}
-                  />
-                </Pressable>
-              );
-            })}
-            {activeClaims.length === 0 ? (
-              <Text style={[styles.emptyHint, { color: colors.textMuted }]}>
-                No service claims recorded yet.
-              </Text>
-            ) : null}
-          </View>
+        <Card style={styles.pickerCard}>
+          <Text style={[styles.pickerHeading, { color: colors.text }]}>Select Service Claim</Text>
+          {activeClaims.slice(0, 12).map((c) => {
+            const selected = effectiveClaim?.id === c.id;
+            return (
+              <Pressable
+                key={c.id}
+                onPress={() => setSelectedClaimId(c.id)}
+                style={[
+                  styles.pickerRow,
+                  {
+                    backgroundColor: selected ? colors.primarySoft : colors.surfaceMuted,
+                    borderColor: selected ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.pickerTitle, { color: colors.text }]} numberOfLines={1}>
+                    {c.problemTitle}
+                  </Text>
+                  <Text style={[styles.pickerSub, { color: colors.textSecondary }]}>
+                    {c.productNameSnapshot} • {CLAIM_STATUS_LABELS[c.status]}
+                  </Text>
+                </View>
+                <Ionicons
+                  name={selected ? 'checkmark-circle' : 'chevron-forward'}
+                  size={18}
+                  color={selected ? colors.primary : colors.textMuted}
+                />
+              </Pressable>
+            );
+          })}
         </Card>
       ) : null}
 
-      {/* Pre-Export Live Summary */}
-      <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>REPORT PREVIEW SUMMARY</Text>
+      {/* 5. Preview Summary */}
+      <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>REPORT SUMMARY</Text>
       <Card style={[styles.summaryCard, { backgroundColor: colors.heroCard, borderColor: colors.border }]}>
-        <View style={styles.summaryTopRow}>
-          <Badge
-            label={format === 'pdf' ? 'A4 Branded PDF' : 'UTF-8 CSV'}
-            tone="primary"
-          />
-          <Text style={styles.summaryPeriod}>{summary.period}</Text>
+        <View style={styles.summaryTop}>
+          <Badge label={format === 'pdf' ? 'A4 Branded PDF' : 'UTF-8 CSV'} tone="primary" />
+          <Text style={styles.summaryPeriod}>{periodDisplayLabel}</Text>
         </View>
         <Text style={styles.summaryRecords} numberOfLines={1}>
           {summary.records}
         </Text>
         <Text style={styles.summaryValue}>{summary.value}</Text>
-        <Text style={styles.summaryHint}>
-          Includes official BillKeeper header, INR (₹) formatting, and offline verification.
-        </Text>
       </Card>
+
+      {summary.emptyReason ? (
+        <Text style={[styles.emptyReason, { color: colors.warning }]}>{summary.emptyReason}</Text>
+      ) : null}
 
       {missingAttachmentsCount > 0 ? (
         <Card
@@ -590,12 +716,9 @@ export default function PdfExportScreen() {
             { backgroundColor: colors.warningSoft, borderColor: colors.warning },
           ]}
         >
-          <View style={styles.noticeRow}>
-            <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
-            <Text style={[styles.noticeText, { color: colors.text }]}>
-              {missingAttachmentsCount} original attachment(s) are not present on this device and will be noted inside the PDF report.
-            </Text>
-          </View>
+          <Text style={[styles.noticeText, { color: colors.text }]}>
+            {missingAttachmentsCount} original attachment(s) are not present on this device and will be indicated inside the PDF.
+          </Text>
         </Card>
       ) : null}
 
@@ -616,7 +739,7 @@ export default function PdfExportScreen() {
       ) : null}
 
       <Button
-        title={format === 'pdf' ? 'Generate & Share PDF Report' : 'Export & Share CSV'}
+        title={format === 'pdf' ? 'Generate & Share Report' : 'Export CSV Spreadsheet'}
         onPress={() => void handleGenerate()}
         loading={busy}
         disabled={!summary.canExport || busy}
@@ -629,6 +752,108 @@ export default function PdfExportScreen() {
         }
         style={{ marginBottom: SPACING.xxl }}
       />
+
+      {/* Custom Date Range Sheet */}
+      <BottomSheetModal
+        visible={customSheetOpen}
+        onClose={() => setCustomSheetOpen(false)}
+        title="Custom Date Range"
+        subtitle="Enter start and end dates (YYYY-MM-DD or DD/MM/YYYY)"
+        footer={<Button title="Apply Date Range" onPress={handleApplyCustomRange} />}
+      >
+        <View style={{ gap: SPACING.sm }}>
+          <Input
+            label="Start Date"
+            placeholder="2026-01-01"
+            value={draftStart}
+            onChangeText={setDraftStart}
+          />
+          <Input
+            label="End Date"
+            placeholder="2026-12-31"
+            value={draftEnd}
+            onChangeText={setDraftEnd}
+          />
+          {customError ? (
+            <Text style={[styles.errorText, { color: colors.danger }]}>{customError}</Text>
+          ) : null}
+        </View>
+      </BottomSheetModal>
+
+      {/* Searchable Multi-Select Categories Sheet */}
+      <BottomSheetModal
+        visible={catSheetOpen}
+        onClose={() => setCatSheetOpen(false)}
+        title="Select Categories"
+        subtitle="Filter report by one or more product categories"
+        footer={
+          <View style={{ flexDirection: 'row', gap: SPACING.md }}>
+            <View style={{ flex: 1 }}>
+              <Button
+                title="Clear"
+                variant="outline"
+                onPress={() => setSelectedCategoryIds([])}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button
+                title="Select All"
+                variant="outline"
+                onPress={() => setSelectedCategoryIds(categories.map((c) => c.id))}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button title="Done" onPress={() => setCatSheetOpen(false)} />
+            </View>
+          </View>
+        }
+      >
+        <View style={{ gap: SPACING.sm }}>
+          <View
+            style={[
+              styles.sheetSearch,
+              { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+            ]}
+          >
+            <Ionicons name="search-outline" size={16} color={colors.textMuted} />
+            <TextInput
+              placeholder="Search categories..."
+              placeholderTextColor={colors.textMuted}
+              value={catSearch}
+              onChangeText={setCatSearch}
+              style={{ flex: 1, color: colors.text, ...TYPOGRAPHY.body }}
+            />
+          </View>
+          {searchedCategories.map((cat) => {
+            const selected = selectedCategoryIds.includes(cat.id);
+            return (
+              <Pressable
+                key={cat.id}
+                onPress={() => toggleCategory(cat.id)}
+                style={[
+                  styles.sheetCatRow,
+                  {
+                    backgroundColor: selected ? colors.primarySoft : colors.surface,
+                    borderColor: selected ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={(cat.icon as keyof typeof Ionicons.glyphMap) || 'cube-outline'}
+                  size={17}
+                  color={cat.color}
+                />
+                <Text style={[styles.sheetCatName, { color: colors.text }]}>{cat.name}</Text>
+                <Ionicons
+                  name={selected ? 'checkbox' : 'square-outline'}
+                  size={19}
+                  color={selected ? colors.primary : colors.textMuted}
+                />
+              </Pressable>
+            );
+          })}
+        </View>
+      </BottomSheetModal>
     </Screen>
   );
 }
@@ -638,7 +863,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: SPACING.sm,
+    marginTop: SPACING.xs,
     marginBottom: SPACING.lg,
   },
   title: {
@@ -649,49 +874,56 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.7,
     marginBottom: SPACING.sm,
+    marginTop: SPACING.sm,
   },
-  segmentWrap: {
-    marginBottom: SPACING.lg,
+  sectionLabelNoMargin: {
+    ...TYPOGRAPHY.small,
+    fontWeight: '700',
+    letterSpacing: 0.7,
   },
-  typeGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  formatList: {
     gap: SPACING.sm,
-    marginBottom: SPACING.lg,
+    marginBottom: SPACING.md,
   },
-  typeCard: {
-    width: '48.6%',
+  formatRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    padding: SPACING.md,
     borderRadius: RADII.lg,
     borderWidth: 1,
-    padding: SPACING.md,
-    gap: 4,
   },
-  typeTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  formatIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: RADII.md,
     alignItems: 'center',
-    marginBottom: 4,
+    justifyContent: 'center',
   },
-  typeTitle: {
-    ...TYPOGRAPHY.captionMedium,
-    fontWeight: '700',
+  formatTitle: {
+    ...TYPOGRAPHY.bodyMedium,
+    fontWeight: '600',
   },
-  typeSub: {
+  formatSub: {
     ...TYPOGRAPHY.small,
+    marginTop: 1,
   },
-  configCard: {
-    marginBottom: SPACING.lg,
-    gap: SPACING.sm,
-  },
-  configHeading: {
-    ...TYPOGRAPHY.h3,
+  hScroll: {
+    flexGrow: 0,
+    maxHeight: 44,
+    marginBottom: SPACING.md,
   },
   chipRow: {
-    gap: SPACING.sm,
+    alignItems: 'center',
+    gap: SPACING.xs + 2,
+    paddingVertical: 2,
   },
-  chip: {
+  pillChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 36,
+    gap: 6,
     paddingHorizontal: SPACING.md,
-    paddingVertical: 7,
     borderRadius: RADII.full,
     borderWidth: 1,
   },
@@ -699,29 +931,39 @@ const styles = StyleSheet.create({
     ...TYPOGRAPHY.small,
     fontWeight: '600',
   },
-  subLabel: {
-    ...TYPOGRAPHY.small,
-    marginTop: SPACING.xs,
-  },
-  catWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.xs,
-  },
-  checkPill: {
+  selectedRangePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: SPACING.sm + 2,
+    gap: 6,
+    alignSelf: 'flex-start',
+    paddingHorizontal: SPACING.md,
     paddingVertical: 6,
     borderRadius: RADII.full,
     borderWidth: 1,
+    marginBottom: SPACING.md,
   },
-  checkText: {
+  selectedRangeText: {
     ...TYPOGRAPHY.small,
+    fontWeight: '600',
   },
-  pickerList: {
+  catSectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: SPACING.sm,
+    marginBottom: SPACING.sm,
+  },
+  manageLink: {
+    ...TYPOGRAPHY.small,
+    fontWeight: '700',
+  },
+  pickerCard: {
     gap: SPACING.xs,
+    marginBottom: SPACING.md,
+  },
+  pickerHeading: {
+    ...TYPOGRAPHY.h3,
+    marginBottom: 4,
   },
   pickerRow: {
     flexDirection: 'row',
@@ -743,14 +985,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
-  emptyHint: {
-    ...TYPOGRAPHY.caption,
-  },
   summaryCard: {
     marginBottom: SPACING.md,
     gap: 4,
   },
-  summaryTopRow: {
+  summaryTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -769,22 +1008,41 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
   },
-  summaryHint: {
-    ...TYPOGRAPHY.small,
-    color: '#94A3B8',
-    marginTop: 2,
+  emptyReason: {
+    ...TYPOGRAPHY.captionMedium,
+    marginBottom: SPACING.md,
   },
   noticeBanner: {
     marginBottom: SPACING.md,
     padding: SPACING.md,
   },
-  noticeRow: {
+  noticeText: {
+    ...TYPOGRAPHY.caption,
+  },
+  errorText: {
+    ...TYPOGRAPHY.small,
+    fontWeight: '600',
+  },
+  sheetSearch: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
+    borderWidth: 1,
+    borderRadius: RADII.md,
+    paddingHorizontal: SPACING.md,
+    height: 42,
   },
-  noticeText: {
+  sheetCatRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 10,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+  },
+  sheetCatName: {
     flex: 1,
-    ...TYPOGRAPHY.caption,
+    ...TYPOGRAPHY.bodyMedium,
   },
 });

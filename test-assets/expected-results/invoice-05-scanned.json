@@ -1,0 +1,10 @@
+{
+  "file": "invoices/invoice-05-scanned.pdf",
+  "merchant": "Sample Scanned Digital Store",
+  "product": "Apple AirPods Pro 2",
+  "invoiceNumber": "SCAN-PDF-005",
+  "purchaseDate": "2026-12-16",
+  "currency": "INR",
+  "totalAmount": 24900,
+  "gstin": "27AAACS4422R1Z2"
+}

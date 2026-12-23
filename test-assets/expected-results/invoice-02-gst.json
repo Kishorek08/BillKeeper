@@ -1,0 +1,10 @@
+{
+  "file": "invoices/invoice-02-gst.pdf",
+  "merchant": "Sample Bharat Retail Pvt Ltd",
+  "product": "Dell UltraSharp 27 Monitor",
+  "invoiceNumber": "GST-2026-9910",
+  "purchaseDate": "2026-11-15",
+  "currency": "INR",
+  "totalAmount": 42500,
+  "gstin": "27AABCB1234E1Z5"
+}

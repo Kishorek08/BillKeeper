@@ -45,6 +45,69 @@ export function resolveLocalAttachments(
   });
 }
 
+function validateReadableLocalSource(sourceUri: string): void {
+  if (!sourceUri || !sourceUri.trim()) {
+    throw new AppError('FILE_NOT_FOUND', 'No image path was provided.');
+  }
+  // Android gallery/document URIs may be content:// which File.exists does not probe reliably;
+  // ImageManipulator reads content:// directly, so only enforce File.exists on explicit file:// URIs.
+  if (sourceUri.startsWith('file://')) {
+    const sourceFile = new File(sourceUri);
+    if (!sourceFile.exists) {
+      throw new AppError('FILE_NOT_FOUND', 'The selected image file could not be accessed.');
+    }
+  }
+}
+
+/**
+ * Generates an upright, high-resolution JPEG temporary copy tailored for ML Kit OCR
+ * without aggressively compressing fine receipt typography. Caller should remove tempUri after OCR.
+ */
+export async function createHighResOcrImage(sourceUri: string): Promise<{
+  uri: string;
+  width: number;
+  height: number;
+  isTemporary: boolean;
+}> {
+  validateReadableLocalSource(sourceUri);
+  // Running an empty/resize pass with ImageManipulator normalizes EXIF orientation across
+  // Samsung/Xiaomi/Pixel cameras and converts content:// URIs into a clean local file:// URI.
+  const probe = await ImageManipulator.manipulateAsync(sourceUri, [], {
+    compress: 0.96,
+    format: ImageManipulator.SaveFormat.JPEG,
+  });
+
+  if (probe.width > 2400) {
+    const scaled = await ImageManipulator.manipulateAsync(
+      probe.uri,
+      [{ resize: { width: 2200 } }],
+      { compress: 0.95, format: ImageManipulator.SaveFormat.JPEG }
+    );
+    deleteTempFileQuietly(probe.uri);
+    return { uri: scaled.uri, width: scaled.width, height: scaled.height, isTemporary: true };
+  }
+
+  return { uri: probe.uri, width: probe.width, height: probe.height, isTemporary: true };
+}
+
+export function deleteTempFileQuietly(uri: string | null | undefined): void {
+  if (!uri || !uri.startsWith('file://')) return;
+  try {
+    const file = new File(uri);
+    if (file.exists) {
+      file.delete();
+    }
+  } catch {
+    // Ignore non-fatal cache cleanup failures
+  }
+}
+
+export async function saveTempJpegFromBytes(bytes: Uint8Array, index = 0): Promise<string> {
+  const tempFile = new File(Paths.cache, `bk_pdf_page_${Date.now()}_${index}.jpg`);
+  tempFile.write(bytes);
+  return tempFile.uri;
+}
+
 export async function processAndSaveImageAttachment(params: {
   uid: string;
   sourceUri: string;
@@ -55,10 +118,7 @@ export async function processAndSaveImageAttachment(params: {
   const { uid, sourceUri, rotationDegrees = 0, crop, compress = true } = params;
 
   try {
-    const sourceFile = new File(sourceUri);
-    if (!sourceFile.exists) {
-      throw new AppError('FILE_NOT_FOUND', 'The selected image file could not be accessed.');
-    }
+    validateReadableLocalSource(sourceUri);
 
     const availableBytes = Paths.availableDiskSpace;
     if (availableBytes > 0 && availableBytes < 5 * 1024 * 1024) {
@@ -80,7 +140,7 @@ export async function processAndSaveImageAttachment(params: {
     }
 
     const manipulated = await ImageManipulator.manipulateAsync(sourceUri, actions, {
-      compress: compress ? IMAGE_COMPRESSION_QUALITY : 0.95,
+      compress: compress ? IMAGE_COMPRESSION_QUALITY : 0.96,
       format: ImageManipulator.SaveFormat.JPEG,
     });
 
@@ -129,22 +189,28 @@ export async function savePdfAttachment(params: {
 }): Promise<LocalAttachment> {
   const { uid, sourceUri } = params;
   try {
+    if (!sourceUri || !sourceUri.trim()) {
+      throw new AppError('FILE_NOT_FOUND', 'No PDF file was selected.');
+    }
     const sourceFile = new File(sourceUri);
-    if (!sourceFile.exists) {
+    if (sourceUri.startsWith('file://') && !sourceFile.exists) {
       throw new AppError('FILE_NOT_FOUND', 'The selected PDF file could not be found.');
-    }
-    const sourceSize = sourceFile.size ?? 0;
-    if (sourceSize <= 0) {
-      throw new AppError('FILE_CORRUPTED', 'The selected PDF file is empty or unreadable.');
-    }
-    if (sourceSize > MAX_ATTACHMENT_SIZE_BYTES) {
-      throw new AppError('STORAGE_INSUFFICIENT', 'PDF file exceeds the 20 MB limit.');
     }
 
     const attachmentId = generateId();
     const fileName = `invoice_${attachmentId}.pdf`;
     const destFile = getLocalAttachmentFile(uid, fileName);
     sourceFile.copy(destFile);
+
+    const sizeBytes = destFile.size ?? 0;
+    if (sizeBytes <= 0) {
+      if (destFile.exists) destFile.delete();
+      throw new AppError('FILE_CORRUPTED', 'The selected PDF file is empty or unreadable.');
+    }
+    if (sizeBytes > MAX_ATTACHMENT_SIZE_BYTES) {
+      destFile.delete();
+      throw new AppError('STORAGE_INSUFFICIENT', 'PDF file exceeds the 20 MB limit.');
+    }
 
     // Quick PDF magic header verification (%PDF-)
     const headerBytes = await destFile.bytes();
@@ -166,7 +232,7 @@ export async function savePdfAttachment(params: {
       attachmentId,
       fileName,
       mimeType: 'application/pdf',
-      sizeBytes: destFile.size ?? sourceSize,
+      sizeBytes,
       kind: 'pdf',
       createdAt: new Date().toISOString(),
       ownerUid: uid,

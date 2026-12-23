@@ -58,9 +58,10 @@ const PHOTO_BOX_HEIGHT = Math.round(PHOTO_BOX_WIDTH * 1.24);
 
 export default function CameraScannerScreen() {
   const { colors } = useTheme();
-  const { appendToBillDraft, initialMode } = useLocalSearchParams<{
+  const { appendToBillDraft, initialMode, docType } = useLocalSearchParams<{
     appendToBillDraft?: string;
     initialMode?: ScannerMode;
+    docType?: 'invoice' | 'warranty_card';
   }>();
   const user = useAuthStore((s) => s.user);
   const setActiveDraft = useVaultStore((s) => s.setActiveDraft);
@@ -146,9 +147,12 @@ export default function CameraScannerScreen() {
           params: {
             imageUri: photo.uri,
             ...(appendToBillDraft ? { appendToBillDraft } : {}),
+            ...(docType ? { docType } : {}),
           },
         });
       }
+    } catch {
+      Alert.alert('Capture Failed', 'Could not capture photo from camera. Please try again.');
     } finally {
       setCapturing(false);
     }
@@ -267,7 +271,7 @@ export default function CameraScannerScreen() {
         ref={cameraRef}
         style={StyleSheet.absoluteFill}
         facing="back"
-        autofocus="off"
+        autofocus="on"
         enableTorch={torchOn}
         flash={scanMode === 'photo' ? flash : 'off'}
         zoom={zoomed ? 0.22 : 0}
@@ -358,7 +362,13 @@ export default function CameraScannerScreen() {
               <View style={styles.resultHeader}>
                 <Badge
                   label={detectedQr.badgeLabel}
-                  tone={detectedQr.kind === 'upi' || detectedQr.kind === 'gst_invoice' ? 'success' : 'primary'}
+                  tone={
+                    detectedQr.kind === 'gst_invoice' || detectedQr.kind === 'warranty_qr'
+                      ? 'success'
+                      : detectedQr.kind === 'unsupported' || detectedQr.isPaymentOnly
+                        ? 'warning'
+                        : 'primary'
+                  }
                 />
                 <Pressable onPress={handleResetScan} hitSlop={8}>
                   <Ionicons name="close-circle-outline" size={22} color={colors.textMuted} />
@@ -368,11 +378,19 @@ export default function CameraScannerScreen() {
                 {detectedQr.summaryTitle}
               </Text>
               <Text style={[styles.resultSub, { color: colors.textSecondary }]} numberOfLines={2}>
-                {detectedQr.summarySubtitle}
+                {detectedQr.isPaymentOnly
+                  ? `${detectedQr.summarySubtitle} • Payment QR only — add invoice & product details next`
+                  : detectedQr.summarySubtitle}
               </Text>
               <View style={styles.resultActions}>
                 <Button
-                  title="Review & Save Bill"
+                  title={
+                    detectedQr.kind === 'unsupported'
+                      ? 'Enter Manually'
+                      : detectedQr.isPaymentOnly
+                        ? 'Continue to Add Details'
+                        : 'Review & Save Bill'
+                  }
                   onPress={() => void handleUseQrResult()}
                   style={styles.resultPrimaryBtn}
                 />

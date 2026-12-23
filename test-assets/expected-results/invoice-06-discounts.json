@@ -1,0 +1,9 @@
+{
+  "file": "invoices/invoice-06-discounts.pdf",
+  "merchant": "Sample Festival Deals Store",
+  "product": "Sony Bravia 55 4K TV",
+  "invoiceNumber": "FD-2026-512",
+  "purchaseDate": "2026-11-02",
+  "currency": "INR",
+  "totalAmount": 57990
+}

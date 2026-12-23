@@ -1,0 +1,12 @@
+{
+  "file": "receipts/receipt-04-appliance.png",
+  "merchant": "Sample HomeCare Appliances",
+  "product": "LG 7Kg Front Load Washer",
+  "invoiceNumber": "HC/26/902",
+  "purchaseDate": "2026-09-12",
+  "currency": "INR",
+  "totalAmount": 32490,
+  "gstin": "33AABCH7712M1Z1",
+  "warrantyMonths": 24,
+  "expectedWarrantyExpiry": "2028-09-12"
+}

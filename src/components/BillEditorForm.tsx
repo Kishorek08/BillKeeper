@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { Controller, useForm } from 'react-hook-form';
@@ -15,6 +15,7 @@ import { savePdfAttachment } from '@/services/storage/attachmentService';
 import {
   clearBillDraft,
   createEmptyBillDraft,
+  hasMeaningfulDraftContent,
   saveBillDraft,
 } from '@/services/storage/draftService';
 import { useAuthStore } from '@/store/authStore';
@@ -60,11 +61,14 @@ export function BillEditorForm({ title, isEdit = false }: BillEditorFormProps) {
   const initialDraft = activeDraft ?? createEmptyBillDraft();
   const [saving, setSaving] = useState(false);
   const [duplicatePromptValues, setDuplicatePromptValues] = useState<BillFormValues | null>(null);
+  const committedRef = useRef(false);
+  const navigation = useNavigation();
 
   const {
     control,
     handleSubmit,
     watch,
+    getValues,
     formState: { errors },
   } = useForm<BillFormValues>({
     resolver: zodResolver(billFormSchema),
@@ -84,10 +88,11 @@ export function BillEditorForm({ title, isEdit = false }: BillEditorFormProps) {
 
   const watched = watch();
 
-  // Persist unsaved draft locally when creating a new bill
+  // Persist only genuine non-empty drafts silently; clear stale empty drafts
   useEffect(() => {
-    if (!user?.uid || isEdit) return;
+    if (!user?.uid || isEdit || committedRef.current) return;
     const t = setTimeout(() => {
+      if (committedRef.current) return;
       const current = useVaultStore.getState().activeDraft ?? initialDraft;
       const updated: BillDraft = {
         ...current,
@@ -98,10 +103,60 @@ export function BillEditorForm({ title, isEdit = false }: BillEditorFormProps) {
         notes: watched.notes ?? '',
         savedAt: new Date().toISOString(),
       };
-      void saveBillDraft(user.uid, updated);
+      if (hasMeaningfulDraftContent(updated)) {
+        void saveBillDraft(user.uid, updated);
+      } else {
+        void clearBillDraft(user.uid);
+      }
     }, 500);
     return () => clearTimeout(t);
   }, [watched, user?.uid, isEdit, initialDraft]);
+
+  // Warn only when leaving with real unsaved input; empty forms close silently
+  useEffect(() => {
+    if (isEdit) return;
+    const sub = navigation.addListener(
+      'beforeRemove' as never,
+      ((e: { preventDefault: () => void; data?: { action: never } }) => {
+        if (committedRef.current) return;
+        const values = getValues();
+        const current = {
+          ...(useVaultStore.getState().activeDraft ?? initialDraft),
+          ...values,
+          merchantAddress: values.merchantAddress ?? '',
+          merchantContact: values.merchantContact ?? '',
+          invoiceNumber: values.invoiceNumber ?? '',
+          gstin: (values.gstin ?? '').toUpperCase(),
+          notes: values.notes ?? '',
+        };
+        if (!hasMeaningfulDraftContent(current)) {
+          if (user?.uid) void clearBillDraft(user.uid);
+          return;
+        }
+        e.preventDefault();
+        Alert.alert(
+          'Discard unsaved bill?',
+          'You have entered purchase details that have not been saved yet.',
+          [
+            { text: 'Keep Editing', style: 'cancel' },
+            {
+              text: 'Discard',
+              style: 'destructive',
+              onPress: () => {
+                committedRef.current = true;
+                if (user?.uid) void clearBillDraft(user.uid);
+                setActiveDraft(null);
+                if (e.data?.action) {
+                  navigation.dispatch(e.data.action);
+                }
+              },
+            },
+          ]
+        );
+      }) as never
+    );
+    return sub;
+  }, [navigation, isEdit, user?.uid, getValues, initialDraft, setActiveDraft]);
 
   const syncFormToDraft = (values: BillFormValues): BillDraft => {
     const current = useVaultStore.getState().activeDraft ?? initialDraft;
@@ -137,6 +192,7 @@ export function BillEditorForm({ title, isEdit = false }: BillEditorFormProps) {
     setSaving(true);
     try {
       const { bill } = await saveBillFromDraft(user.uid, draft);
+      committedRef.current = true;
       if (!isEdit) {
         await clearBillDraft(user.uid);
       }

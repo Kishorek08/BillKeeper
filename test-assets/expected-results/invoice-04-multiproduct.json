@@ -1,0 +1,9 @@
+{
+  "file": "invoices/invoice-04-multiproduct.pdf",
+  "merchant": "Sample CloudCart India",
+  "product": "OnePlus Nord 4 5G",
+  "invoiceNumber": "CC-99881234",
+  "purchaseDate": "2026-11-28",
+  "currency": "INR",
+  "totalAmount": 35498
+}

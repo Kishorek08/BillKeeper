@@ -1,0 +1,11 @@
+{
+  "file": "receipts/receipt-08-accessories.png",
+  "merchant": "Sample GearZone Tech",
+  "product": "Anker GaN 65W Charger",
+  "invoiceNumber": "GZ-5591",
+  "purchaseDate": "2026-12-11",
+  "currency": "INR",
+  "totalAmount": 4298,
+  "warrantyMonths": 18,
+  "expectedWarrantyExpiry": "2028-06-11"
+}

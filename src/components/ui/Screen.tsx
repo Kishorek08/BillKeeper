@@ -8,7 +8,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
-import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import { useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeProvider';
 import { SPACING } from '@/theme/tokens';
 
@@ -36,6 +36,16 @@ export function Screen({
   testID,
 }: ScreenProps) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+
+  const safeStyle: ViewStyle = {
+    paddingTop: edges.includes('top')
+      ? Math.max(insets.top, Platform.OS === 'android' ? 18 : 0) + 4
+      : 0,
+    paddingBottom: edges.includes('bottom') ? insets.bottom : 0,
+    paddingLeft: edges.includes('left') ? insets.left : 0,
+    paddingRight: edges.includes('right') ? insets.right : 0,
+  };
 
   const inner = scroll ? (
     <ScrollView
@@ -61,10 +71,9 @@ export function Screen({
   );
 
   return (
-    <SafeAreaView
+    <View
       testID={testID}
-      edges={edges}
-      style={[styles.safe, { backgroundColor: colors.background }, style]}
+      style={[styles.safe, safeStyle, { backgroundColor: colors.background }, style]}
     >
       {keyboardAvoiding ? (
         <KeyboardAvoidingView
@@ -76,7 +85,7 @@ export function Screen({
       ) : (
         inner
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 

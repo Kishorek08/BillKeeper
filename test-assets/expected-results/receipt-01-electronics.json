@@ -1,0 +1,12 @@
+{
+  "file": "receipts/receipt-01-electronics.png",
+  "merchant": "Sample Metro Electronics",
+  "product": "Sony WH-1000XM5 Headphones",
+  "invoiceNumber": "TEST-ELEC-001",
+  "purchaseDate": "2026-12-14",
+  "currency": "INR",
+  "totalAmount": 26990,
+  "gstin": "27AABCM1234F1Z5",
+  "warrantyMonths": 12,
+  "expectedWarrantyExpiry": "2027-12-14"
+}

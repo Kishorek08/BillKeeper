@@ -1,0 +1,12 @@
+{
+  "file": "receipts/receipt-03-laptop.png",
+  "merchant": "Sample Compute World Pvt Ltd",
+  "product": "Lenovo IdeaPad Slim 5",
+  "invoiceNumber": "CW-2026-7731",
+  "purchaseDate": "2026-10-18",
+  "currency": "INR",
+  "totalAmount": 65999,
+  "gstin": "07AAACC9876D1Z8",
+  "warrantyMonths": 24,
+  "expectedWarrantyExpiry": "2028-10-18"
+}
