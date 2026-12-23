@@ -5,11 +5,11 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Ionicons } from '@expo/vector-icons';
 import { z } from 'zod';
-import { Button, Card, Input, Screen } from '@/components/ui';
+import { Button, Card, Input, Screen, BrandLogo } from '@/components/ui';
 import { APP_TAGLINE } from '@/constants/config';
 import { useAuthStore } from '@/store/authStore';
 import { useTheme } from '@/theme/ThemeProvider';
-import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import { SPACING, TYPOGRAPHY } from '@/theme/tokens';
 import { loginSchema } from '@/validation/schemas';
 
 type LoginFormValues = z.infer<typeof loginSchema>;
@@ -51,14 +51,8 @@ export default function LoginScreen() {
   return (
     <Screen scroll keyboardAvoiding edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <View
-          style={[
-            styles.logoBox,
-            { backgroundColor: colors.primarySoft, borderColor: colors.border },
-          ]}
-        >
-          <Ionicons name="receipt" size={30} color={colors.primary} />
-        </View>
+        <BrandLogo variant="mark" size={64} style={styles.logoMark} />
+        <BrandLogo variant="wordmark" size={136} style={styles.wordmark} />
         <Text style={[styles.title, { color: colors.text }]}>Welcome back</Text>
         <Text style={[styles.tagline, { color: colors.textSecondary }]}>{APP_TAGLINE}</Text>
       </View>
@@ -157,13 +151,10 @@ const styles = StyleSheet.create({
     marginTop: SPACING.xxl,
     marginBottom: SPACING.xxl,
   },
-  logoBox: {
-    width: 68,
-    height: 68,
-    borderRadius: RADII.xl,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+  logoMark: {
+    marginBottom: SPACING.sm,
+  },
+  wordmark: {
     marginBottom: SPACING.md,
   },
   title: {

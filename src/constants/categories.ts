@@ -5,7 +5,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
     id: 'electronics',
     name: 'Electronics',
     icon: 'hardware-chip-outline',
-    color: '#D97757',
+    color: '#0052CC',
     isDefault: true,
     createdAt: '2026-01-01T00:00:00.000Z',
     schemaVersion: SCHEMA_VERSION,

@@ -125,10 +125,13 @@ export default function OcrConfirmationScreen() {
         <View style={{ width: 24 }} />
       </View>
 
-      <Card style={[styles.infoBanner, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]}>
-        <Text style={[styles.infoText, { color: colors.text }]}>
-          Verify every highlighted field below before saving. Nothing is saved automatically.
-        </Text>
+      <Card style={[styles.infoBanner, { backgroundColor: colors.primarySoft, borderColor: `${colors.primary}40` }]}>
+        <View style={styles.infoRow}>
+          <Ionicons name="sparkles-outline" size={18} color={colors.primary} />
+          <Text style={[styles.infoText, { color: colors.text }]}>
+            On-device OCR complete. Verify any highlighted field before saving — nothing is saved automatically.
+          </Text>
+        </View>
       </Card>
 
       {parsedOcr?.warnings.length ? (
@@ -304,7 +307,13 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
     padding: SPACING.md,
   },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
   infoText: {
+    flex: 1,
     ...TYPOGRAPHY.captionMedium,
   },
   warnBanner: {

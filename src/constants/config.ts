@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { PaymentMethod, ClaimStatus, UserPreferences, SCHEMA_VERSION } from '@/types/models';
 
 export const APP_NAME = 'BillKeeper';
+export const APP_VERSION = '1.0.0';
 export const APP_TAGLINE = 'Every purchase protected. Every warranty remembered.';
 
 export const DEFAULT_PREFERENCES: UserPreferences = {

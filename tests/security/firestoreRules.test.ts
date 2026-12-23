@@ -34,6 +34,7 @@ function validBill(uid: string, billId: string) {
 
 describe('Firestore Security Rules (Firebase Emulator Suite)', () => {
   beforeAll(async () => {
+    delete process.env.FIREBASE_EMULATOR_HUB;
     const rules = fs.readFileSync(path.resolve(__dirname, '../../firestore.rules'), 'utf8');
     testEnv = await initializeTestEnvironment({
       projectId: PROJECT_ID,

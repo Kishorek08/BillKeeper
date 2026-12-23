@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
   CategoryBreakdownBars,
   MonthlySpendingChart,
 } from '@/components/AnalyticsCharts';
-import { Card, EmptyState, Input, Screen } from '@/components/ui';
+import { Card, EmptyState, Input, Screen, SegmentedControl } from '@/components/ui';
 import {
   AnalyticsRangeKey,
   computeAnalyticsSnapshot,
@@ -15,7 +15,7 @@ import {
 import { useSettingsStore } from '@/store/settingsStore';
 import { useVaultStore } from '@/store/vaultStore';
 import { useTheme } from '@/theme/ThemeProvider';
-import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import { SPACING, TYPOGRAPHY } from '@/theme/tokens';
 import { formatINR, normalizeToCalendarDate } from '@/utils/formatters';
 
 const RANGES: Array<{ key: AnalyticsRangeKey; label: string }> = [
@@ -64,37 +64,17 @@ export default function AnalyticsScreen() {
           <Ionicons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <Text style={[styles.title, { color: colors.text }]}>Purchase Analytics</Text>
-        <Pressable onPress={() => router.push('/export')} hitSlop={10}>
-          <Ionicons name="download-outline" size={22} color={colors.primary} />
-        </Pressable>
+        <View style={{ width: 24 }} />
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chipsRow}
-      >
-        {RANGES.map((r) => {
-          const active = range === r.key;
-          return (
-            <Pressable
-              key={r.key}
-              onPress={() => setRange(r.key)}
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: active ? colors.primary : colors.surface,
-                  borderColor: active ? colors.primary : colors.border,
-                },
-              ]}
-            >
-              <Text style={[styles.chipText, { color: active ? '#FFFFFF' : colors.textSecondary }]}>
-                {r.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <View style={styles.rangeWrap}>
+        <SegmentedControl
+          scrollable
+          value={range}
+          onChange={setRange}
+          options={RANGES.map((r) => ({ key: r.key, label: r.label }))}
+        />
+      </View>
 
       {range === 'custom' ? (
         <View style={styles.customRow}>
@@ -255,18 +235,8 @@ const styles = StyleSheet.create({
   title: {
     ...TYPOGRAPHY.h2,
   },
-  chipsRow: {
-    gap: SPACING.sm,
-    paddingBottom: SPACING.md,
-  },
-  chip: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 7,
-    borderRadius: RADII.full,
-    borderWidth: 1,
-  },
-  chipText: {
-    ...TYPOGRAPHY.small,
+  rangeWrap: {
+    marginBottom: SPACING.md,
   },
   customRow: {
     flexDirection: 'row',

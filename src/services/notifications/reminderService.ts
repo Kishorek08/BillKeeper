@@ -165,7 +165,7 @@ export async function configureNotificationChannels(): Promise<void> {
       name: 'Warranty Reminders',
       importance: AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#D97757',
+      lightColor: '#0052CC',
     });
     await Notifications.setNotificationChannelAsync(NOTIFICATION_CHANNELS.RETURNS, {
       name: 'Return Deadlines',

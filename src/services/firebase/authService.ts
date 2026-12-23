@@ -132,6 +132,25 @@ export async function refreshCurrentUser(): Promise<User | null> {
   }
 }
 
+export async function updateUserDisplayName(displayName: string): Promise<User> {
+  try {
+    const auth = getFirebaseAuth();
+    if (!auth.currentUser) {
+      throw new AppError('AUTH_USER_NOT_FOUND', 'No signed-in user found.');
+    }
+    const trimmed = displayName.trim();
+    if (!trimmed) {
+      throw new AppError('VALIDATION_ERROR', 'Display name cannot be empty.');
+    }
+    await updateProfile(auth.currentUser, { displayName: trimmed });
+    await reload(auth.currentUser);
+    return auth.currentUser;
+  } catch (err) {
+    logSafeError('updateUserDisplayName', err);
+    throw toAppError(err, 'Could not update display name.');
+  }
+}
+
 export async function sendResetPasswordEmail(email: string): Promise<void> {
   try {
     const auth = getFirebaseAuth();

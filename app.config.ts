@@ -16,7 +16,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
-  backgroundColor: '#191816',
+  backgroundColor: '#071022',
   ios: {
     supportsTablet: false,
     bundleIdentifier: 'com.billkeeper.app',
@@ -28,7 +28,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
-      backgroundColor: '#D97757',
+      backgroundColor: '#EBF3FF',
     },
     ...(hasGoogleServices ? { googleServicesFile: googleServicesPath } : {}),
     permissions: [
@@ -66,10 +66,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         image: './assets/splash-icon.png',
         imageWidth: 180,
         resizeMode: 'contain',
-        backgroundColor: '#D97757',
+        backgroundColor: '#F4F8FF',
         dark: {
           image: './assets/splash-icon.png',
-          backgroundColor: '#191816',
+          backgroundColor: '#071022',
         },
       },
     ],
@@ -98,7 +98,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'expo-notifications',
       {
         icon: './assets/notification-icon.png',
-        color: '#D97757',
+        color: '#0052CC',
         defaultChannel: 'warranty-reminders',
       },
     ],

@@ -5,12 +5,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { BillCard } from '@/components/BillCard';
 import { MonthlySpendingChart } from '@/components/AnalyticsCharts';
 import {
-  Button,
   Card,
   EmptyState,
   Screen,
   SectionHeader,
-  SyncStatusPill,
 } from '@/components/ui';
 import { getCategoryById } from '@/constants/categories';
 import {
@@ -45,7 +43,6 @@ export default function HomeDashboardScreen() {
   const products = useVaultStore((s) => s.products);
   const claims = useVaultStore((s) => s.claims);
   const customCategories = useVaultStore((s) => s.customCategories);
-  const syncState = useVaultStore((s) => s.syncState);
   const toggleFavourite = useVaultStore((s) => s.toggleFavourite);
 
   const categories = useMemo(
@@ -142,16 +139,11 @@ export default function HomeDashboardScreen() {
             {firstName}
           </Text>
         </View>
-        <View style={styles.headerActions}>
-          <SyncStatusPill syncState={syncState} />
-          <Pressable
-            onPress={() => router.push('/notifications')}
-            style={[styles.bellBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            accessibilityRole="button"
-            accessibilityLabel="Open notifications"
-          >
-            <Ionicons name="notifications-outline" size={20} color={colors.text} />
-          </Pressable>
+        <View style={[styles.dateChip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Ionicons name="calendar-outline" size={14} color={colors.primary} />
+          <Text style={[styles.dateChipText, { color: colors.textSecondary }]}>
+            {formatDateIN(getTodayCalendarDate())}
+          </Text>
         </View>
       </View>
 
@@ -205,56 +197,41 @@ export default function HomeDashboardScreen() {
       <View style={styles.grid}>
         <StatTile
           label="Active Warranties"
+          subtitle="Protected"
           value={String(stats.activeWarranties)}
-          icon="shield-checkmark-outline"
+          icon="shield-checkmark"
           color={colors.secondary}
+          surfaceTint={colors.secondarySoft}
           onPress={() => router.push({ pathname: '/(tabs)/bills', params: { warranty: 'active' } })}
         />
         <StatTile
           label="Expiring Soon"
+          subtitle="Renew or claim"
           value={String(stats.expiringSoon)}
-          icon="time-outline"
+          icon="time"
           color={colors.warning}
+          surfaceTint={colors.warningSoft}
           onPress={() => router.push('/warranties/expiring')}
         />
         <StatTile
           label="Expired"
+          subtitle="Out of cover"
           value={String(stats.expiredWarranties)}
-          icon="alert-circle-outline"
+          icon="alert-circle"
           color={colors.danger}
+          surfaceTint={colors.dangerSoft}
           onPress={() => router.push('/warranties/expired')}
         />
         <StatTile
           label="Return Deadlines"
+          subtitle="Open window"
           value={String(stats.upcomingReturns)}
-          icon="return-down-back-outline"
-          color={colors.info}
+          icon="return-down-back"
+          color={colors.primary}
+          surfaceTint={colors.primarySoft}
           onPress={() => router.push('/warranties/returns')}
         />
       </View>
-
-      <Card
-        onPress={() => router.push('/(tabs)/claims')}
-        style={styles.claimsBanner}
-        accessibilityLabel="View active service claims"
-      >
-        <View style={styles.claimsRow}>
-          <View style={[styles.claimsIcon, { backgroundColor: colors.primarySoft }]}>
-            <Ionicons name="construct-outline" size={20} color={colors.primary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.claimsTitle, { color: colors.text }]}>
-              Active Service Claims
-            </Text>
-            <Text style={[styles.claimsSub, { color: colors.textSecondary }]}>
-              {stats.activeClaims === 0
-                ? 'No open claims — tap to log or manage claims'
-                : `${stats.activeClaims} active ${stats.activeClaims === 1 ? 'claim' : 'claims'} in progress`}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-        </View>
-      </Card>
 
       {/* Monthly Spending Overview */}
       <SectionHeader
@@ -336,11 +313,6 @@ export default function HomeDashboardScreen() {
               }
             />
           ))}
-          <Button
-            title="View All Saved Bills"
-            variant="outline"
-            onPress={() => router.push('/(tabs)/bills')}
-          />
         </View>
       )}
     </Screen>
@@ -349,26 +321,43 @@ export default function HomeDashboardScreen() {
 
 function StatTile({
   label,
+  subtitle,
   value,
   icon,
   color,
+  surfaceTint,
   onPress,
 }: {
   label: string;
+  subtitle: string;
   value: string;
   icon: keyof typeof Ionicons.glyphMap;
   color: string;
+  surfaceTint: string;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
   return (
-    <Card onPress={onPress} style={styles.statTile}>
-      <View style={[styles.statIconWrap, { backgroundColor: `${color}1C` }]}>
-        <Ionicons name={icon} size={20} color={color} />
+    <Card
+      onPress={onPress}
+      style={[
+        styles.statTile,
+        { backgroundColor: surfaceTint, borderColor: `${color}28` },
+      ]}
+      accessibilityLabel={`${label}: ${value}`}
+    >
+      <View style={styles.statTopRow}>
+        <View style={[styles.statIconWrap, { backgroundColor: colors.surface }]}>
+          <Ionicons name={icon} size={18} color={color} />
+        </View>
+        <Ionicons name="chevron-forward" size={15} color={colors.textMuted} />
       </View>
       <Text style={[styles.statValue, { color: colors.text }]}>{value}</Text>
-      <Text style={[styles.statLabel, { color: colors.textSecondary }]} numberOfLines={1}>
+      <Text style={[styles.statLabel, { color: colors.text }]} numberOfLines={1}>
         {label}
+      </Text>
+      <Text style={[styles.statSub, { color: colors.textSecondary }]} numberOfLines={1}>
+        {subtitle}
       </Text>
     </Card>
   );
@@ -392,18 +381,18 @@ const styles = StyleSheet.create({
   userName: {
     ...TYPOGRAPHY.h1,
   },
-  headerActions: {
+  dateChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.sm,
-  },
-  bellBtn: {
-    width: 38,
-    height: 38,
+    gap: 6,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 7,
     borderRadius: RADII.full,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+  },
+  dateChipText: {
+    ...TYPOGRAPHY.small,
+    fontWeight: '600',
   },
   heroCard: {
     marginBottom: SPACING.lg,
@@ -485,44 +474,35 @@ const styles = StyleSheet.create({
   },
   statTile: {
     width: '47.8%',
-    padding: SPACING.md + 2,
+    padding: SPACING.md,
+    minHeight: 122,
+    justifyContent: 'space-between',
+  },
+  statTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.sm,
   },
   statIconWrap: {
-    width: 36,
-    height: 36,
+    width: 34,
+    height: 34,
     borderRadius: RADII.md,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: SPACING.sm,
   },
   statValue: {
-    ...TYPOGRAPHY.h1,
+    ...TYPOGRAPHY.display,
+    fontSize: 24,
     fontVariant: ['tabular-nums'],
   },
   statLabel: {
-    ...TYPOGRAPHY.caption,
+    ...TYPOGRAPHY.captionMedium,
     marginTop: 2,
   },
-  claimsBanner: {
-    marginBottom: SPACING.sm,
-  },
-  claimsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-  },
-  claimsIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: RADII.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  claimsTitle: {
-    ...TYPOGRAPHY.h3,
-  },
-  claimsSub: {
-    ...TYPOGRAPHY.caption,
+  statSub: {
+    ...TYPOGRAPHY.small,
+    marginTop: 1,
   },
   emptyInline: {
     ...TYPOGRAPHY.caption,

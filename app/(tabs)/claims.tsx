@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Badge, Button, Card, EmptyState, Screen } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, Screen, SegmentedControl } from '@/components/ui';
 import { CLAIM_STATUS_LABELS } from '@/constants/config';
 import { useVaultStore } from '@/store/vaultStore';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -56,60 +56,53 @@ export default function ClaimsDashboardScreen() {
   return (
     <Screen contentContainerStyle={styles.container}>
       <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>Service Claims</Text>
-        <View style={styles.headerActions}>
-          <Pressable
-            onPress={() => router.push('/claims/complaint')}
-            style={[styles.iconBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            accessibilityLabel="Open complaint generator"
-          >
-            <Ionicons name="chatbox-ellipses-outline" size={20} color={colors.primary} />
-          </Pressable>
-          <Pressable
-            onPress={() => router.push('/claims/new')}
-            style={[styles.iconBtn, { backgroundColor: colors.primary, borderColor: colors.primary }]}
-            accessibilityLabel="Create new claim"
-          >
-            <Ionicons name="add" size={22} color="#FFFFFF" />
-          </Pressable>
+        <View>
+          <Text style={[styles.title, { color: colors.text }]}>Service Claims</Text>
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+            Track warranty repairs, replacements & service centre visits
+          </Text>
         </View>
+        <Pressable
+          onPress={() => router.push('/claims/new')}
+          style={[styles.iconBtn, { backgroundColor: colors.primary, borderColor: colors.primary }]}
+          accessibilityLabel="Create new claim"
+        >
+          <Ionicons name="add" size={22} color="#FFFFFF" />
+        </Pressable>
       </View>
 
       <View style={styles.summaryRow}>
-        <SummaryPill label="Open" count={counts.open} color={colors.warning} />
-        <SummaryPill label="Resolved" count={counts.resolved} color={colors.secondary} />
-        <SummaryPill label="Total" count={counts.total} color={colors.primary} />
+        <SummaryPill
+          label="Open"
+          count={counts.open}
+          color={colors.warning}
+          tint={colors.warningSoft}
+        />
+        <SummaryPill
+          label="Resolved"
+          count={counts.resolved}
+          color={colors.secondary}
+          tint={colors.secondarySoft}
+        />
+        <SummaryPill
+          label="Total"
+          count={counts.total}
+          color={colors.primary}
+          tint={colors.primarySoft}
+        />
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.tabsScroll}
-        contentContainerStyle={styles.tabsRow}
-      >
-        {(['all', 'open', 'closed'] as const).map((tab) => {
-          const active = filter === tab;
-          return (
-            <Pressable
-              key={tab}
-              onPress={() => setFilter(tab)}
-              style={[
-                styles.tabChip,
-                {
-                  backgroundColor: active ? colors.primary : colors.surface,
-                  borderColor: active ? colors.primary : colors.border,
-                },
-              ]}
-            >
-              <Text
-                style={[styles.tabText, { color: active ? '#FFFFFF' : colors.textSecondary }]}
-              >
-                {tab === 'all' ? 'All Claims' : tab === 'open' ? 'Open' : 'Closed'}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <View style={styles.segmentedWrap}>
+        <SegmentedControl
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { key: 'all', label: 'All Claims', count: counts.total },
+            { key: 'open', label: 'Open', count: counts.open },
+            { key: 'closed', label: 'Closed', count: counts.resolved },
+          ]}
+        />
+      </View>
 
       <FlatList
         data={visibleClaims}
@@ -152,24 +145,49 @@ export default function ClaimsDashboardScreen() {
           />
         }
         ListFooterComponent={
-          visibleClaims.length > 0 ? (
-            <Button
-              title="Open Smart Complaint Generator"
-              variant="outline"
-              onPress={() => router.push('/claims/complaint')}
-              leftIcon={<Ionicons name="document-text-outline" size={18} color={colors.text} />}
-            />
-          ) : undefined
+          <View style={styles.footerWrap}>
+            <Card style={[styles.complaintPromo, { borderColor: `${colors.primary}30` }]}>
+              <View style={styles.promoRow}>
+                <View style={[styles.promoIcon, { backgroundColor: colors.primarySoft }]}>
+                  <Ionicons name="sparkles-outline" size={20} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.promoTitle, { color: colors.text }]}>
+                    Smart Complaint Generator
+                  </Text>
+                  <Text style={[styles.promoSub, { color: colors.textSecondary }]}>
+                    Draft accurate warranty or refund complaints with AI or offline templates.
+                  </Text>
+                </View>
+              </View>
+              <Button
+                title="Open Smart Complaint Generator"
+                variant="outline"
+                onPress={() => router.push('/claims/complaint')}
+                leftIcon={<Ionicons name="document-text-outline" size={18} color={colors.primary} />}
+              />
+            </Card>
+          </View>
         }
       />
     </Screen>
   );
 }
 
-function SummaryPill({ label, count, color }: { label: string; count: number; color: string }) {
+function SummaryPill({
+  label,
+  count,
+  color,
+  tint,
+}: {
+  label: string;
+  count: number;
+  color: string;
+  tint: string;
+}) {
   const { colors } = useTheme();
   return (
-    <Card style={styles.summaryPill}>
+    <Card style={[styles.summaryPill, { backgroundColor: tint, borderColor: `${color}28` }]}>
       <Text style={[styles.summaryNum, { color }]}>{count}</Text>
       <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>{label}</Text>
     </Card>
@@ -191,50 +209,66 @@ const styles = StyleSheet.create({
   title: {
     ...TYPOGRAPHY.display,
   },
-  headerActions: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
+  subtitle: {
+    ...TYPOGRAPHY.caption,
+    marginTop: 2,
   },
   iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: RADII.md,
+    width: 42,
+    height: 42,
+    borderRadius: RADII.full,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   summaryRow: {
     flexDirection: 'row',
-    gap: SPACING.md,
+    gap: SPACING.sm,
     marginBottom: SPACING.md,
   },
   summaryPill: {
     flex: 1,
     alignItems: 'center',
     paddingVertical: SPACING.md,
+    borderRadius: RADII.lg,
   },
   summaryNum: {
     ...TYPOGRAPHY.h1,
+    fontVariant: ['tabular-nums'],
   },
   summaryLabel: {
     ...TYPOGRAPHY.small,
+    fontWeight: '600',
     marginTop: 2,
   },
-  tabsScroll: {
-    maxHeight: 42,
+  segmentedWrap: {
     marginBottom: SPACING.md,
   },
-  tabsRow: {
-    gap: SPACING.sm,
+  footerWrap: {
+    marginTop: SPACING.md,
   },
-  tabChip: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 7,
-    borderRadius: RADII.full,
-    borderWidth: 1,
+  complaintPromo: {
+    gap: SPACING.md,
+    padding: SPACING.lg,
   },
-  tabText: {
-    ...TYPOGRAPHY.small,
+  promoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  promoIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: RADII.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  promoTitle: {
+    ...TYPOGRAPHY.h3,
+  },
+  promoSub: {
+    ...TYPOGRAPHY.caption,
+    marginTop: 2,
   },
   listContent: {
     paddingBottom: SPACING.xxxl,

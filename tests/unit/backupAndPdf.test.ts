@@ -1,8 +1,14 @@
 import { extractTextFromPdfBytes } from '@/services/pdf/pdfTextExtractor';
 import {
+  buildPurchaseHistoryHtml,
+  buildWarrantySummaryHtml,
+  wrapHtmlDocument,
+} from '@/services/pdf/exportService';
+import {
   isSafeBackupAttachmentName,
   validateBackupManifestAndData,
 } from '@/services/storage/backupService';
+import { DEFAULT_CATEGORIES } from '@/constants/categories';
 
 describe('backup validation and PDF text extraction', () => {
   it('rejects path-traversal attachment names and invalid manifests', () => {
@@ -67,5 +73,44 @@ endobj`;
     const invalidBytes = Uint8Array.from('NOT_A_PDF', (c) => c.charCodeAt(0));
     const invalidRes = extractTextFromPdfBytes(invalidBytes);
     expect(invalidRes.isScannedOrUnsupported).toBe(true);
+  });
+
+  it('builds A4 branded PDF HTML with official logo, INR formatting, and 9 ledger columns', () => {
+    const bills = [
+      {
+        id: 'b1',
+        ownerUid: 'u1',
+        merchantName: 'Croma Electronics',
+        invoiceNumber: 'CR-991',
+        purchaseDate: '2026-10-10',
+        totalAmountPaise: 5499900,
+        paymentMethod: 'upi' as const,
+        primaryCategoryId: 'electronics',
+        attachments: [],
+        productIds: [],
+        notes: '',
+        isFavourite: false,
+        isArchived: false,
+        isDeleted: false,
+        createdAt: '2026-10-10T10:00:00Z',
+        updatedAt: '2026-10-10T10:00:00Z',
+        schemaVersion: 1,
+      },
+    ];
+    const body = buildPurchaseHistoryHtml({ bills, products: [], categories: DEFAULT_CATEGORIES });
+    const fullDoc = wrapHtmlDocument('Purchase History Report', body, {
+      userName: 'Kishore',
+      periodLabel: 'This Year',
+      reportRef: 'BK-RPT-TEST',
+    });
+
+    expect(fullDoc).toContain('data:image/png;base64,');
+    expect(fullDoc).toContain('BK-RPT-TEST');
+    expect(fullDoc).toContain('S.No.');
+    expect(fullDoc).toContain('Warranty Expiry');
+    expect(fullDoc).toContain('₹54,999');
+
+    const warrantyHtml = buildWarrantySummaryHtml({ bills, products: [], categories: DEFAULT_CATEGORIES });
+    expect(warrantyHtml).toContain('Warranty Coverage Summary');
   });
 });

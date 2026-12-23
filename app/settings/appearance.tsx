@@ -21,21 +21,21 @@ const OPTIONS: Array<{
     title: 'System Default',
     description: 'Automatically follow your Android Light or Dark theme.',
     icon: 'phone-portrait-outline',
-    swatches: ['#FAF9F5', '#191816', '#D97757'],
+    swatches: ['#F6F8FC', '#071022', '#0052CC'],
   },
   {
     mode: 'light',
     title: 'Light Mode',
-    description: 'Warm alabaster parchment (#FAF9F5) with terracotta accents.',
+    description: 'Clean alabaster canvas (#F6F8FC) with Royal Cobalt Blue accents.',
     icon: 'sunny-outline',
-    swatches: ['#FAF9F5', '#FFFFFF', '#D97757'],
+    swatches: ['#F6F8FC', '#FFFFFF', '#0052CC'],
   },
   {
     mode: 'dark',
     title: 'Dark Mode',
-    description: 'Warm charcoal studio (#191816) with soft ember accents.',
+    description: 'Deep Midnight Navy studio (#071022) with luminous Cobalt & Teal accents.',
     icon: 'moon-outline',
-    swatches: ['#191816', '#242320', '#E08667'],
+    swatches: ['#071022', '#0F1C36', '#3B82F6'],
   },
 ];
 

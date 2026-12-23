@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Badge, Button, Card, EmptyState, Screen } from '@/components/ui';
+import { Button, Card, EmptyState, Screen } from '@/components/ui';
 import {
   getNotificationPermissionStatus,
   loadNotificationLog,
@@ -15,7 +15,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useVaultStore } from '@/store/vaultStore';
 import { useTheme } from '@/theme/ThemeProvider';
-import { SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
 import { NotificationLogItem } from '@/types/models';
 import { formatDateIN, formatDateTimeIN } from '@/utils/formatters';
 
@@ -74,9 +74,7 @@ export default function NotificationsScreen() {
           <Ionicons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <Text style={[styles.title, { color: colors.text }]}>Notification Centre</Text>
-        <Pressable onPress={() => router.push('/settings/reminders')} hitSlop={10}>
-          <Ionicons name="options-outline" size={22} color={colors.primary} />
-        </Pressable>
+        <View style={{ width: 24 }} />
       </View>
 
       {!permGranted ? (
@@ -117,16 +115,32 @@ export default function NotificationsScreen() {
               style={styles.itemCard}
             >
               <View style={styles.row}>
-                <Ionicons
-                  name={rem.kind === 'warranty' ? 'shield-outline' : 'return-down-back-outline'}
-                  size={20}
-                  color={rem.kind === 'warranty' ? colors.warning : colors.info}
-                />
+                <View
+                  style={[
+                    styles.iconDot,
+                    {
+                      backgroundColor:
+                        rem.kind === 'warranty' ? colors.warningSoft : colors.infoSoft,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={rem.kind === 'warranty' ? 'shield-outline' : 'return-down-back-outline'}
+                    size={15}
+                    color={rem.kind === 'warranty' ? colors.warning : colors.info}
+                  />
+                </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.itemTitle, { color: colors.text }]}>{rem.title}</Text>
-                  <Text style={[styles.itemBody, { color: colors.textSecondary }]}>{rem.body}</Text>
-                  <Text style={[styles.itemDate, { color: colors.textMuted }]}>
-                    Scheduled for {formatDateIN(rem.triggerDate.toISOString())}
+                  <View style={styles.histTop}>
+                    <Text style={[styles.itemTitle, { color: colors.text }]} numberOfLines={1}>
+                      {rem.title}
+                    </Text>
+                    <Text style={[styles.itemDateInline, { color: colors.textMuted }]}>
+                      {formatDateIN(rem.triggerDate.toISOString())}
+                    </Text>
+                  </View>
+                  <Text style={[styles.itemBody, { color: colors.textSecondary }]} numberOfLines={2}>
+                    {rem.body}
                   </Text>
                 </View>
               </View>
@@ -158,19 +172,38 @@ export default function NotificationsScreen() {
             <Card
               key={item.id}
               onPress={() => void handleTapHistory(item)}
-              style={styles.itemCard}
+              style={[
+                styles.itemCard,
+                !item.read && {
+                  backgroundColor: colors.primarySoft,
+                  borderColor: `${colors.primary}35`,
+                },
+              ]}
             >
               <View style={styles.row}>
+                <View
+                  style={[
+                    styles.readDot,
+                    { backgroundColor: item.read ? colors.border : colors.primary },
+                  ]}
+                />
                 <View style={{ flex: 1 }}>
                   <View style={styles.histTop}>
-                    <Text style={[styles.itemTitle, { color: colors.text }]}>{item.title}</Text>
-                    {!item.read ? <Badge label="Unread" tone="primary" /> : null}
+                    <Text
+                      style={[
+                        styles.itemTitle,
+                        { color: colors.text, fontWeight: item.read ? '500' : '700' },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {item.title}
+                    </Text>
+                    <Text style={[styles.itemDateInline, { color: colors.textMuted }]}>
+                      {formatDateTimeIN(item.triggerDate)}
+                    </Text>
                   </View>
-                  <Text style={[styles.itemBody, { color: colors.textSecondary }]}>
+                  <Text style={[styles.itemBody, { color: colors.textSecondary }]} numberOfLines={2}>
                     {item.body}
-                  </Text>
-                  <Text style={[styles.itemDate, { color: colors.textMuted }]}>
-                    {formatDateTimeIN(item.triggerDate)}
                   </Text>
                 </View>
               </View>
@@ -233,12 +266,25 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   itemCard: {
-    padding: SPACING.md,
+    paddingVertical: SPACING.sm + 2,
+    paddingHorizontal: SPACING.md,
   },
   row: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: SPACING.md,
+    alignItems: 'center',
+    gap: SPACING.sm + 2,
+  },
+  iconDot: {
+    width: 30,
+    height: 30,
+    borderRadius: RADII.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  readDot: {
+    width: 8,
+    height: 8,
+    borderRadius: RADII.full,
   },
   histTop: {
     flexDirection: 'row',
@@ -247,16 +293,20 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   itemTitle: {
-    ...TYPOGRAPHY.bodyMedium,
+    ...TYPOGRAPHY.captionMedium,
     flex: 1,
   },
   itemBody: {
-    ...TYPOGRAPHY.caption,
+    ...TYPOGRAPHY.small,
     marginTop: 2,
+  },
+  itemDateInline: {
+    ...TYPOGRAPHY.small,
+    fontSize: 11,
   },
   itemDate: {
     ...TYPOGRAPHY.small,
-    marginTop: 4,
+    marginTop: 3,
   },
   disclaimer: {
     ...TYPOGRAPHY.small,

@@ -6,7 +6,26 @@ import { Card, Screen } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { SPACING, TYPOGRAPHY } from '@/theme/tokens';
 
-export default function TermsAndConditionsScreen() {
+const TERMS_SECTIONS = [
+  {
+    title: '1. Personal Vault & OCR Accuracy',
+    body: 'BillKeeper helps you organize purchase bills, warranties, and service claims. On-device OCR fields are suggestions only — please verify merchant names, dates, invoice numbers, and INR totals against your original invoice before saving.',
+  },
+  {
+    title: '2. Local Attachment Responsibility',
+    body: 'Original bill photos and PDFs live solely in your device storage. Uninstalling BillKeeper or clearing app storage permanently removes local files unless you create a .zip backup via Profile → Backup & Restore.',
+  },
+  {
+    title: '3. Warranty Dates & Reminder Timing',
+    body: 'Warranty expirations and return deadlines are calculated from dates you save. Android battery optimization and Doze modes can defer exact local notification delivery times; review upcoming expirations inside the app.',
+  },
+  {
+    title: '4. Service Claims & AI Drafts',
+    body: 'Complaint drafts (whether template-based or AI-assisted) are never sent automatically. Always review generated text before sharing with merchants, brands, or service centres.',
+  },
+];
+
+export default function TermsScreen() {
   const { colors } = useTheme();
   return (
     <Screen scroll>
@@ -18,27 +37,18 @@ export default function TermsAndConditionsScreen() {
         <View style={{ width: 24 }} />
       </View>
 
-      <Card style={styles.card}>
-        <Text style={[styles.heading, { color: colors.text }]}>1. Personal Record Keeping</Text>
-        <Text style={[styles.body, { color: colors.textSecondary }]}>
-          BillKeeper is a personal purchase record, warranty tracking, and service claim management tool. Extracted OCR fields are suggestions and must be verified by you against the original tax invoice before saving.
-        </Text>
+      <Text style={[styles.updated, { color: colors.textMuted }]}>
+        Effective: December 2026
+      </Text>
 
-        <Text style={[styles.heading, { color: colors.text }]}>2. Warranty & Claim Decisions</Text>
-        <Text style={[styles.body, { color: colors.textSecondary }]}>
-          Warranty eligibility and return approvals are governed solely by the respective merchant or manufacturer terms. Always retain original physical or digital GST tax invoices when required by authorized service centres.
-        </Text>
-
-        <Text style={[styles.heading, { color: colors.text }]}>3. Backups & Local Files</Text>
-        <Text style={[styles.body, { color: colors.textSecondary }]}>
-          Because original bill photos and PDFs stay locally on your device, you are responsible for creating periodic local .zip backups before uninstalling the app or switching devices.
-        </Text>
-
-        <Text style={[styles.heading, { color: colors.text }]}>4. Reminder Delivery</Text>
-        <Text style={[styles.body, { color: colors.textSecondary }]}>
-          Local notifications depend on Android OS background scheduling policies and battery optimization settings and cannot be guaranteed to the exact minute.
-        </Text>
-      </Card>
+      <View style={styles.list}>
+        {TERMS_SECTIONS.map((sec) => (
+          <Card key={sec.title} style={styles.card}>
+            <Text style={[styles.heading, { color: colors.text }]}>{sec.title}</Text>
+            <Text style={[styles.body, { color: colors.textSecondary }]}>{sec.body}</Text>
+          </Card>
+        ))}
+      </View>
     </Screen>
   );
 }
@@ -49,20 +59,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: SPACING.sm,
-    marginBottom: SPACING.lg,
+    marginBottom: SPACING.sm,
   },
   title: {
     ...TYPOGRAPHY.h2,
   },
+  updated: {
+    ...TYPOGRAPHY.small,
+    marginBottom: SPACING.md,
+  },
+  list: {
+    gap: SPACING.md,
+    paddingBottom: SPACING.xxl,
+  },
   card: {
-    gap: SPACING.sm,
+    gap: SPACING.xs,
   },
   heading: {
     ...TYPOGRAPHY.h3,
-    marginTop: SPACING.sm,
   },
   body: {
     ...TYPOGRAPHY.body,
-    lineHeight: 22,
+    lineHeight: 21,
   },
 });

@@ -100,6 +100,13 @@ export const BillCard = React.memo(function BillCard({
           <Text style={[styles.metaText, { color: colors.textMuted }]}>
             {formatDateIN(bill.purchaseDate)}
           </Text>
+          {bill.invoiceNumber ? (
+            <View style={styles.attPill}>
+              <Text style={[styles.metaText, { color: colors.textMuted }]} numberOfLines={1}>
+                • #{bill.invoiceNumber}
+              </Text>
+            </View>
+          ) : null}
           {bill.attachments.length > 0 ? (
             <View style={styles.attPill}>
               <Ionicons name="attach" size={13} color={colors.textMuted} />

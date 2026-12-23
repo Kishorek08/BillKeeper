@@ -8,6 +8,7 @@ import {
   signInWithGoogle,
   signOutUser,
   subscribeToAuthState,
+  updateUserDisplayName,
 } from '@/services/firebase/authService';
 import { upsertUserProfile } from '@/services/firebase/firestoreService';
 import { useSettingsStore } from './settingsStore';
@@ -22,6 +23,7 @@ interface AuthState {
   register: (displayName: string, email: string, password: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
   refreshVerification: () => Promise<boolean>;
+  updateDisplayName: (displayName: string) => Promise<void>;
   logout: () => Promise<void>;
   clearError: () => void;
 }
@@ -98,6 +100,17 @@ export const useAuthStore = create<AuthState>((set) => ({
       await upsertUserProfile(profile).catch(() => undefined);
     }
     return profile.emailVerified;
+  },
+
+  updateDisplayName: async (displayName: string) => {
+    const fbUser = await updateUserDisplayName(displayName);
+    const profile = mapFirebaseUserToProfile(fbUser);
+    set({ user: profile });
+    try {
+      await upsertUserProfile(profile);
+    } catch {
+      // Non-fatal offline sync
+    }
   },
 
   logout: async () => {

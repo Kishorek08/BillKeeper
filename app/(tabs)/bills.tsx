@@ -3,7 +3,13 @@ import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } fr
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { BillCard } from '@/components/BillCard';
-import { BillListSkeleton, EmptyState, Screen } from '@/components/ui';
+import {
+  BillListSkeleton,
+  BottomSheetModal,
+  Button,
+  EmptyState,
+  Screen,
+} from '@/components/ui';
 import { DEFAULT_CATEGORIES, getCategoryById } from '@/constants/categories';
 import {
   DEFAULT_BILL_FILTERS,
@@ -17,20 +23,21 @@ import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
 import { BillFilterWarranty, BillSortOption } from '@/types/models';
 
 const WARRANTY_CHIPS: Array<{ key: BillFilterWarranty; label: string }> = [
-  { key: 'all', label: 'All' },
+  { key: 'all', label: 'All Warranties' },
   { key: 'active', label: 'Active' },
   { key: 'expiring_soon', label: 'Expiring soon' },
   { key: 'expired', label: 'Expired' },
   { key: 'lifetime', label: 'Lifetime' },
+  { key: 'none', label: 'No warranty' },
 ];
 
 const SORT_LABELS: Record<BillSortOption, string> = {
-  recent: 'Newest',
-  oldest: 'Oldest',
-  amount_high: 'Highest ₹',
-  amount_low: 'Lowest ₹',
-  warranty_nearest: 'Warranty due',
-  alphabetical: 'A–Z',
+  recent: 'Newest first',
+  oldest: 'Oldest first',
+  amount_high: 'Highest amount (₹)',
+  amount_low: 'Lowest amount (₹)',
+  warranty_nearest: 'Nearest warranty expiry',
+  alphabetical: 'Merchant A–Z',
 };
 
 export default function AllBillsScreen() {
@@ -51,6 +58,10 @@ export default function AllBillsScreen() {
   const [warrantyOverride, setWarrantyOverride] = useState<BillFilterWarranty | null>(null);
   const [categoryOverride, setCategoryOverride] = useState<string | null | undefined>(undefined);
   const [sortBy, setSortBy] = useState<BillSortOption>('recent');
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [draftWarranty, setDraftWarranty] = useState<BillFilterWarranty>('all');
+  const [draftCategoryId, setDraftCategoryId] = useState<string | null>(null);
+  const [draftSortBy, setDraftSortBy] = useState<BillSortOption>('recent');
 
   const warrantyFilter = warrantyOverride ?? params.warranty ?? 'all';
   const categoryId = categoryOverride !== undefined ? categoryOverride : (params.categoryId ?? null);
@@ -83,30 +94,54 @@ export default function AllBillsScreen() {
     [bills, products, categories, debouncedQuery, warrantyFilter, categoryId, sortBy, expiringSoonThresholdDays]
   );
 
-  const cycleSort = () => {
-    const order: BillSortOption[] = [
-      'recent',
-      'oldest',
-      'amount_high',
-      'amount_low',
-      'warranty_nearest',
-      'alphabetical',
-    ];
-    const nextIdx = (order.indexOf(sortBy) + 1) % order.length;
-    setSortBy(order[nextIdx]!);
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (warrantyFilter !== 'all') count += 1;
+    if (categoryId) count += 1;
+    if (sortBy !== 'recent') count += 1;
+    return count;
+  }, [warrantyFilter, categoryId, sortBy]);
+
+  const openFilterSheet = () => {
+    setDraftWarranty(warrantyFilter);
+    setDraftCategoryId(categoryId);
+    setDraftSortBy(sortBy);
+    setFilterSheetOpen(true);
+  };
+
+  const applyFilterSheet = () => {
+    setWarrantyOverride(draftWarranty);
+    setCategoryOverride(draftCategoryId);
+    setSortBy(draftSortBy);
+    setFilterSheetOpen(false);
+  };
+
+  const resetFilters = () => {
+    setDraftWarranty('all');
+    setDraftCategoryId(null);
+    setDraftSortBy('recent');
+    setWarrantyOverride('all');
+    setCategoryOverride(null);
+    setSortBy('recent');
+    setFilterSheetOpen(false);
   };
 
   return (
     <Screen contentContainerStyle={styles.container}>
       <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>Bills Vault</Text>
+        <View>
+          <Text style={[styles.title, { color: colors.text }]}>Bills Vault</Text>
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+            {filtered.length} {filtered.length === 1 ? 'record' : 'records'}
+          </Text>
+        </View>
         <View style={styles.headerIcons}>
           <Pressable
             onPress={() => router.push('/bills/search')}
             style={[styles.iconBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            accessibilityLabel="Advanced search and filters"
+            accessibilityLabel="Advanced search"
           >
-            <Ionicons name="options-outline" size={20} color={colors.text} />
+            <Ionicons name="search-circle-outline" size={21} color={colors.text} />
           </Pressable>
           <Pressable
             onPress={() => router.push('/bills/new')}
@@ -118,26 +153,52 @@ export default function AllBillsScreen() {
         </View>
       </View>
 
-      {/* Search bar */}
-      <View
-        style={[
-          styles.searchBar,
-          { backgroundColor: colors.surface, borderColor: colors.border },
-        ]}
-      >
-        <Ionicons name="search-outline" size={18} color={colors.textMuted} />
-        <TextInput
-          placeholder="Search product, merchant, invoice, serial..."
-          placeholderTextColor={colors.textMuted}
-          value={rawQuery}
-          onChangeText={setRawQuery}
-          style={[styles.searchInput, { color: colors.text }]}
-        />
-        {rawQuery.length > 0 ? (
-          <Pressable onPress={() => setRawQuery('')} hitSlop={8}>
-            <Ionicons name="close-circle" size={18} color={colors.textMuted} />
-          </Pressable>
-        ) : null}
+      {/* Search bar + compact Filter trigger */}
+      <View style={styles.searchRow}>
+        <View
+          style={[
+            styles.searchBar,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <Ionicons name="search-outline" size={18} color={colors.textMuted} />
+          <TextInput
+            placeholder="Search product, merchant, invoice..."
+            placeholderTextColor={colors.textMuted}
+            value={rawQuery}
+            onChangeText={setRawQuery}
+            style={[styles.searchInput, { color: colors.text }]}
+          />
+          {rawQuery.length > 0 ? (
+            <Pressable onPress={() => setRawQuery('')} hitSlop={8}>
+              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+            </Pressable>
+          ) : null}
+        </View>
+
+        <Pressable
+          onPress={openFilterSheet}
+          style={[
+            styles.filterTrigger,
+            {
+              backgroundColor: activeFilterCount > 0 ? colors.primarySoft : colors.surface,
+              borderColor: activeFilterCount > 0 ? colors.primary : colors.border,
+            },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Open filter and sort options"
+        >
+          <Ionicons
+            name="options-outline"
+            size={19}
+            color={activeFilterCount > 0 ? colors.primary : colors.text}
+          />
+          {activeFilterCount > 0 ? (
+            <View style={[styles.filterBadge, { backgroundColor: colors.primary }]}>
+              <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+            </View>
+          ) : null}
+        </Pressable>
       </View>
 
       {/* Quick folder links */}
@@ -168,55 +229,21 @@ export default function AllBillsScreen() {
         />
       </ScrollView>
 
-      {/* Warranty & Sort Chips */}
-      <View style={styles.filterBar}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipRow}
-        >
-          {WARRANTY_CHIPS.map((chip) => {
-            const selected = warrantyFilter === chip.key;
-            return (
-              <Pressable
-                key={chip.key}
-                onPress={() => setWarrantyOverride(chip.key)}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: selected ? colors.primary : colors.surface,
-                    borderColor: selected ? colors.primary : colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    { color: selected ? '#FFFFFF' : colors.textSecondary },
-                  ]}
-                >
-                  {chip.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-        <Pressable
-          onPress={cycleSort}
-          style={[styles.sortBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-        >
-          <Ionicons name="swap-vertical-outline" size={15} color={colors.primary} />
-          <Text style={[styles.sortText, { color: colors.text }]}>{SORT_LABELS[sortBy]}</Text>
-        </Pressable>
-      </View>
-
-      {categoryId ? (
+      {activeFilterCount > 0 ? (
         <View style={styles.activeCatRow}>
-          <Text style={[styles.activeCatText, { color: colors.textSecondary }]}>
-            Category: {getCategoryById(categories, categoryId).name}
+          <Text style={[styles.activeCatText, { color: colors.textSecondary }]} numberOfLines={1}>
+            {[
+              warrantyFilter !== 'all'
+                ? WARRANTY_CHIPS.find((c) => c.key === warrantyFilter)?.label
+                : null,
+              categoryId ? getCategoryById(categories, categoryId).name : null,
+              sortBy !== 'recent' ? SORT_LABELS[sortBy] : null,
+            ]
+              .filter(Boolean)
+              .join(' • ')}
           </Text>
-          <Pressable onPress={() => setCategoryOverride(null)}>
-            <Text style={[styles.clearCat, { color: colors.primary }]}>Clear</Text>
+          <Pressable onPress={resetFilters} hitSlop={8}>
+            <Text style={[styles.clearCat, { color: colors.primary }]}>Reset</Text>
           </Pressable>
         </View>
       ) : null}
@@ -264,6 +291,138 @@ export default function AllBillsScreen() {
           }
         />
       )}
+
+      <BottomSheetModal
+        visible={filterSheetOpen}
+        onClose={() => setFilterSheetOpen(false)}
+        title="Filter & Sort Vault"
+        subtitle="Narrow down saved bills, warranties, and categories"
+        footer={
+          <View style={styles.sheetFooter}>
+            <View style={{ flex: 1 }}>
+              <Button title="Reset" variant="outline" onPress={resetFilters} />
+            </View>
+            <View style={{ flex: 2 }}>
+              <Button title="Apply Filters" onPress={applyFilterSheet} />
+            </View>
+          </View>
+        }
+      >
+        <Text style={[styles.sheetSectionLabel, { color: colors.textSecondary }]}>
+          WARRANTY STATUS
+        </Text>
+        <View style={styles.sheetChipWrap}>
+          {WARRANTY_CHIPS.map((chip) => {
+            const selected = draftWarranty === chip.key;
+            return (
+              <Pressable
+                key={chip.key}
+                onPress={() => setDraftWarranty(chip.key)}
+                style={[
+                  styles.sheetChip,
+                  {
+                    backgroundColor: selected ? colors.primary : colors.surfaceMuted,
+                    borderColor: selected ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    { color: selected ? '#FFFFFF' : colors.textSecondary },
+                  ]}
+                >
+                  {chip.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={[styles.sheetSectionLabel, { color: colors.textSecondary }]}>
+          CATEGORY
+        </Text>
+        <View style={styles.sheetChipWrap}>
+          <Pressable
+            onPress={() => setDraftCategoryId(null)}
+            style={[
+              styles.sheetChip,
+              {
+                backgroundColor: draftCategoryId === null ? colors.primary : colors.surfaceMuted,
+                borderColor: draftCategoryId === null ? colors.primary : colors.border,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.chipText,
+                { color: draftCategoryId === null ? '#FFFFFF' : colors.textSecondary },
+              ]}
+            >
+              All Categories
+            </Text>
+          </Pressable>
+          {categories.map((cat) => {
+            const selected = draftCategoryId === cat.id;
+            return (
+              <Pressable
+                key={cat.id}
+                onPress={() => setDraftCategoryId(cat.id)}
+                style={[
+                  styles.sheetChip,
+                  {
+                    backgroundColor: selected ? colors.primary : colors.surfaceMuted,
+                    borderColor: selected ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    { color: selected ? '#FFFFFF' : colors.textSecondary },
+                  ]}
+                >
+                  {cat.name}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={[styles.sheetSectionLabel, { color: colors.textSecondary }]}>
+          SORT ORDER
+        </Text>
+        <View style={styles.sortList}>
+          {(Object.keys(SORT_LABELS) as BillSortOption[]).map((key) => {
+            const selected = draftSortBy === key;
+            return (
+              <Pressable
+                key={key}
+                onPress={() => setDraftSortBy(key)}
+                style={[
+                  styles.sortOptionRow,
+                  {
+                    backgroundColor: selected ? colors.primarySoft : colors.surface,
+                    borderColor: selected ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.sortOptionText,
+                    { color: selected ? colors.primary : colors.text },
+                  ]}
+                >
+                  {SORT_LABELS[key]}
+                </Text>
+                {selected ? (
+                  <Ionicons name="checkmark-circle" size={18} color={colors.primary} />
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      </BottomSheetModal>
     </Screen>
   );
 }
@@ -319,7 +478,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  subtitle: {
+    ...TYPOGRAPHY.caption,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    marginBottom: SPACING.sm,
+  },
   searchBar: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
@@ -327,7 +496,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     height: 46,
     gap: SPACING.sm,
-    marginBottom: SPACING.sm,
+  },
+  filterTrigger: {
+    width: 46,
+    height: 46,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: RADII.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  filterBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
   },
   searchInput: {
     flex: 1,
@@ -350,35 +542,45 @@ const styles = StyleSheet.create({
   folderChipText: {
     ...TYPOGRAPHY.small,
   },
-  filterBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    marginBottom: SPACING.md,
-  },
-  chipRow: {
-    gap: SPACING.sm,
-  },
-  chip: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 7,
-    borderRadius: RADII.full,
-    borderWidth: 1,
-  },
   chipText: {
     ...TYPOGRAPHY.small,
   },
-  sortBtn: {
+  sheetSectionLabel: {
+    ...TYPOGRAPHY.small,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    marginTop: SPACING.md,
+    marginBottom: SPACING.sm,
+  },
+  sheetChipWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+  },
+  sheetChip: {
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 8,
+    borderRadius: RADII.full,
+    borderWidth: 1,
+  },
+  sortList: {
+    gap: SPACING.xs,
+  },
+  sortOptionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: SPACING.sm + 2,
-    paddingVertical: 7,
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 11,
     borderRadius: RADII.md,
     borderWidth: 1,
   },
-  sortText: {
-    ...TYPOGRAPHY.small,
+  sortOptionText: {
+    ...TYPOGRAPHY.bodyMedium,
+  },
+  sheetFooter: {
+    flexDirection: 'row',
+    gap: SPACING.md,
   },
   activeCatRow: {
     flexDirection: 'row',

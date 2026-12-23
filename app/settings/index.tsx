@@ -42,17 +42,6 @@ export default function SettingsHomeScreen() {
         />
       </Card>
 
-      <Text style={[styles.groupLabel, { color: colors.textSecondary }]}>DATA & VAULT</Text>
-      <Card padded={false} style={styles.groupCard}>
-        <SettingsRow
-          icon="archive-outline"
-          title="Backup & Restore"
-          subtitle="Export or restore bills & local attachments (.zip)"
-          onPress={() => router.push('/settings/backup')}
-          isLast
-        />
-      </Card>
-
       <Text style={[styles.groupLabel, { color: colors.textSecondary }]}>LEGAL & SUPPORT</Text>
       <Card padded={false} style={styles.groupCard}>
         <SettingsRow

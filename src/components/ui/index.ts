@@ -8,3 +8,7 @@ export { Skeleton, BillListSkeleton } from './Skeleton';
 export { SectionHeader } from './SectionHeader';
 export { ConfirmDialog } from './ConfirmDialog';
 export { SyncStatusPill } from './SyncStatusPill';
+export { SegmentedControl } from './SegmentedControl';
+export type { SegmentedOption } from './SegmentedControl';
+export { BottomSheetModal } from './BottomSheetModal';
+export { BrandLogo } from './BrandLogo';

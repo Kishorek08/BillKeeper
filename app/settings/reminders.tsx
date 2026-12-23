@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Card, Input, Screen } from '@/components/ui';
+import { Badge, Button, Card, Input, Screen } from '@/components/ui';
 import { requestNotificationPermission } from '@/services/notifications/reminderService';
 import { useAuthStore } from '@/store/authStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -66,12 +66,18 @@ export default function ReminderPreferencesScreen() {
 
       <Card style={styles.card}>
         <View style={styles.switchRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.cardTitle, { color: colors.text }]}>
-              Enable Local Reminders
-            </Text>
+          <View style={{ flex: 1, paddingRight: SPACING.sm }}>
+            <View style={styles.titleBadgeRow}>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>
+                Enable Local Reminders
+              </Text>
+              <Badge
+                label={preferences.remindersEnabled ? 'Active' : 'Paused'}
+                tone={preferences.remindersEnabled ? 'success' : 'neutral'}
+              />
+            </View>
             <Text style={[styles.sub, { color: colors.textSecondary }]}>
-              Schedule offline reminders for warranty expiries and return windows
+              Schedule offline alerts on this phone for upcoming warranty expirations and return deadlines
             </Text>
           </View>
           <Switch
@@ -82,7 +88,8 @@ export default function ReminderPreferencesScreen() {
               }
               await updatePreferences({ remindersEnabled: val }, user?.uid);
             }}
-            trackColor={{ true: colors.primary }}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            thumbColor="#FFFFFF"
           />
         </View>
       </Card>
@@ -182,6 +189,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
+  },
+  titleBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    flexWrap: 'wrap',
   },
   cardTitle: {
     ...TYPOGRAPHY.h3,

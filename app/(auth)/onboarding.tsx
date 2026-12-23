@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Screen, Button, Card } from '@/components/ui';
+import { Screen, Button, Card, BrandLogo } from '@/components/ui';
 import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -29,7 +29,7 @@ const SLIDES: SlideItem[] = [
   {
     id: '1',
     icon: 'scan-outline',
-    accent: '#D97757',
+    accent: '#0052CC',
     title: 'Digitize your bills',
     subtitle:
       'Snap paper receipts, import gallery photos, or attach GST PDF invoices. On-device OCR extracts merchant, amount, GSTIN, and dates offline.',
@@ -38,7 +38,7 @@ const SLIDES: SlideItem[] = [
   {
     id: '2',
     icon: 'shield-checkmark-outline',
-    accent: '#2E7D60',
+    accent: '#00997A',
     title: 'Never miss a warranty',
     subtitle:
       'Track manufacturer, seller, and extended warranties along with product return windows. Get timely reminders 30, 7, and 1 day before expiry.',
@@ -47,7 +47,7 @@ const SLIDES: SlideItem[] = [
   {
     id: '3',
     icon: 'document-text-outline',
-    accent: '#C97A2B',
+    accent: '#0284C7',
     title: 'Manage claims effortlessly',
     subtitle:
       'Log service centre visits, track claim status timelines, generate formal complaint messages, and export PDF warranty packs whenever you need them.',
@@ -79,8 +79,8 @@ export default function OnboardingScreen() {
     <Screen edges={['top', 'bottom']} contentContainerStyle={styles.container}>
       <View style={styles.topRow}>
         <View style={styles.brandRow}>
-          <Ionicons name="receipt-outline" size={22} color={colors.primary} />
-          <Text style={[styles.brandName, { color: colors.text }]}>BillKeeper</Text>
+          <BrandLogo variant="mark" size={28} />
+          <BrandLogo variant="wordmark" size={110} />
         </View>
         <Pressable onPress={() => void finishOnboarding()} hitSlop={10}>
           <Text style={[styles.skipText, { color: colors.textSecondary }]}>Skip</Text>

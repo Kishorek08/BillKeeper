@@ -9,7 +9,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
 import { formatINR } from '@/utils/formatters';
 
-const CUSTOM_COLORS = ['#D97757', '#2E7D60', '#C97A2B', '#C84B4B', '#3A769E', '#7E6A9E'];
+const CUSTOM_COLORS = ['#0052CC', '#00997A', '#0284C7', '#D97706', '#DC2626', '#7C3AED'];
 const CUSTOM_ICONS = [
   'pricetag-outline',
   'bicycle-outline',
@@ -87,26 +87,29 @@ export default function CategoriesScreen() {
               }
               style={styles.catCard}
             >
-              <View style={styles.row}>
-                <View style={[styles.iconBox, { backgroundColor: `${cat.color}1C` }]}>
+              <View style={styles.catTopRow}>
+                <View style={[styles.iconBox, { backgroundColor: `${cat.color}18` }]}>
                   <Ionicons
                     name={(cat.icon as keyof typeof Ionicons.glyphMap) || 'cube-outline'}
-                    size={22}
+                    size={20}
                     color={cat.color}
                   />
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.catName, { color: colors.text }]}>{cat.name}</Text>
-                  <Text style={[styles.catMeta, { color: colors.textSecondary }]}>
-                    {stats.count} {stats.count === 1 ? 'bill' : 'bills'} •{' '}
-                    {formatINR(stats.totalPaise)}
+                <View style={[styles.countPill, { backgroundColor: colors.surfaceMuted }]}>
+                  <Text style={[styles.countText, { color: colors.textSecondary }]}>
+                    {stats.count}
                   </Text>
                 </View>
-                {!cat.isDefault ? (
-                  <Text style={[styles.customTag, { color: colors.primary }]}>Custom</Text>
-                ) : null}
-                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
               </View>
+              <Text style={[styles.catName, { color: colors.text }]} numberOfLines={1}>
+                {cat.name}
+              </Text>
+              <Text style={[styles.catMeta, { color: colors.textSecondary }]} numberOfLines={1}>
+                {stats.totalPaise > 0 ? formatINR(stats.totalPaise) : 'No bills yet'}
+              </Text>
+              {!cat.isDefault ? (
+                <Text style={[styles.customTag, { color: colors.primary }]}>Custom</Text>
+              ) : null}
             </Card>
           );
         })}
@@ -190,31 +193,51 @@ const styles = StyleSheet.create({
     ...TYPOGRAPHY.h2,
   },
   list: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SPACING.md,
   },
   catCard: {
+    width: '47.8%',
     padding: SPACING.md,
+    minHeight: 112,
+    justifyContent: 'space-between',
   },
-  row: {
+  catTopRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: SPACING.md,
+    marginBottom: SPACING.sm,
   },
   iconBox: {
-    width: 44,
-    height: 44,
+    width: 38,
+    height: 38,
     borderRadius: RADII.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  countPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADII.full,
+  },
+  countText: {
+    ...TYPOGRAPHY.small,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
   catName: {
     ...TYPOGRAPHY.h3,
+    marginBottom: 2,
   },
   catMeta: {
     ...TYPOGRAPHY.caption,
+    fontVariant: ['tabular-nums'],
   },
   customTag: {
     ...TYPOGRAPHY.small,
+    fontWeight: '600',
+    marginTop: 4,
   },
   backdrop: {
     flex: 1,

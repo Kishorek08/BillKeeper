@@ -167,6 +167,7 @@ export default function ScanTabScreen() {
         <CaptureOptionCard
           icon="qr-code-outline"
           accent={colors.primary}
+          surfaceTint={colors.primarySoft}
           title="Scan QR or Barcode"
           description="Instant GPay-style scanner for UPI merchant QRs, GST e-invoice QRs, or product barcodes."
           badge="Fastest"
@@ -176,6 +177,7 @@ export default function ScanTabScreen() {
         <CaptureOptionCard
           icon="camera-outline"
           accent={colors.info}
+          surfaceTint={colors.infoSoft}
           title="Scan Receipt with Camera"
           description="Photograph a paper receipt with crop/rotate and offline ML Kit OCR."
           onPress={handleCameraPhotoScan}
@@ -184,6 +186,7 @@ export default function ScanTabScreen() {
         <CaptureOptionCard
           icon="images-outline"
           accent={colors.secondary}
+          surfaceTint={colors.secondarySoft}
           title="Select from Gallery"
           description="Pick an existing receipt photo or screenshot from your phone and run on-device OCR."
           onPress={() => void handleGalleryPick()}
@@ -192,6 +195,7 @@ export default function ScanTabScreen() {
         <CaptureOptionCard
           icon="document-text-outline"
           accent={colors.warning}
+          surfaceTint={colors.warningSoft}
           title="Import PDF Invoice"
           description="Attach e-commerce or GST tax invoice PDFs. Extracts text locally where supported."
           onPress={() => void handlePdfImport()}
@@ -200,7 +204,8 @@ export default function ScanTabScreen() {
 
         <CaptureOptionCard
           icon="create-outline"
-          accent={colors.info}
+          accent={colors.primary}
+          surfaceTint={colors.primarySoft}
           title="Enter Details Manually"
           description="Type merchant, product, warranty duration, and return period directly."
           onPress={handleManualEntry}
@@ -222,6 +227,7 @@ export default function ScanTabScreen() {
 function CaptureOptionCard({
   icon,
   accent,
+  surfaceTint,
   title,
   description,
   badge,
@@ -230,6 +236,7 @@ function CaptureOptionCard({
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   accent: string;
+  surfaceTint: string;
   title: string;
   description: string;
   badge?: string;
@@ -240,12 +247,14 @@ function CaptureOptionCard({
   return (
     <Card onPress={disabled ? undefined : onPress} style={styles.optionCard}>
       <View style={styles.optionRow}>
-        <View style={[styles.optionIcon, { backgroundColor: `${accent}18` }]}>
-          <Ionicons name={icon} size={26} color={accent} />
+        <View style={[styles.optionIcon, { backgroundColor: surfaceTint }]}>
+          <Ionicons name={icon} size={23} color={accent} />
         </View>
         <View style={styles.optionText}>
           <View style={styles.optionTitleRow}>
-            <Text style={[styles.optionTitle, { color: colors.text }]}>{title}</Text>
+            <Text style={[styles.optionTitle, { color: colors.text }]} numberOfLines={1}>
+              {title}
+            </Text>
             {badge ? (
               <View style={[styles.badge, { backgroundColor: colors.primarySoft }]}>
                 <Text style={[styles.badgeText, { color: colors.primary }]}>{badge}</Text>
@@ -297,7 +306,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.xl,
   },
   optionCard: {
-    padding: SPACING.lg,
+    padding: SPACING.md + 2,
   },
   optionRow: {
     flexDirection: 'row',
@@ -305,9 +314,9 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
   },
   optionIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: RADII.lg,
+    width: 46,
+    height: 46,
+    borderRadius: RADII.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
