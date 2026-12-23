@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, Screen } from '@/components/ui';
+import { Card, Screen, ToggleSwitch } from '@/components/ui';
 import {
   BiometricCapability,
   getBiometricCapability,
@@ -26,26 +26,34 @@ export default function BiometricLockSettingsScreen() {
   const updatePreferences = useSettingsStore((s) => s.updatePreferences);
   const setBiometricPromptActive = useSettingsStore((s) => s.setBiometricPromptActive);
   const [capability, setCapability] = useState<BiometricCapability | null>(null);
+  const [toggling, setToggling] = useState(false);
 
   useEffect(() => {
     void getBiometricCapability().then(setCapability);
   }, []);
 
   const handleToggleLock = async (enable: boolean) => {
-    if (enable) {
-      if (!capability?.hasHardware || !capability?.isEnrolled) {
-        Alert.alert(
-          'Biometric Unavailable',
-          'Set up a fingerprint or screen lock in your Android device settings first.'
-        );
-        return;
+    if (toggling) return;
+    setToggling(true);
+    try {
+      if (enable) {
+        if (!capability?.hasHardware || !capability?.isEnrolled) {
+          Alert.alert(
+            'Biometric Unavailable',
+            'Set up a fingerprint or screen lock in your Android device settings first.'
+          );
+          return;
+        }
+        setBiometricPromptActive(true);
+        const check = await promptBiometricUnlock('Confirm biometrics to enable App Lock');
+        setBiometricPromptActive(false);
+        if (!check.success) return;
       }
-      setBiometricPromptActive(true);
-      const check = await promptBiometricUnlock('Confirm biometrics to enable App Lock');
+      await updatePreferences({ appLockEnabled: enable }, user?.uid);
+    } finally {
       setBiometricPromptActive(false);
-      if (!check.success) return;
+      setToggling(false);
     }
-    await updatePreferences({ appLockEnabled: enable }, user?.uid);
   };
 
   return (
@@ -68,10 +76,11 @@ export default function BiometricLockSettingsScreen() {
               Uses Android fingerprint or device authentication when opening BillKeeper
             </Text>
           </View>
-          <Switch
+          <ToggleSwitch
             value={preferences.appLockEnabled}
+            disabled={toggling}
+            accessibilityLabel="Require biometric unlock"
             onValueChange={(val) => void handleToggleLock(val)}
-            trackColor={{ true: colors.primary }}
           />
         </View>
       </Card>

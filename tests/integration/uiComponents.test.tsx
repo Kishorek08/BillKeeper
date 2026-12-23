@@ -68,7 +68,7 @@ describe('UI Component Rendering Integration', () => {
     expect(getByText('Samsung Galaxy Smartphone')).toBeTruthy();
     expect(getByText('₹1,25,000')).toBeTruthy();
     expect(getByText('14/12/2026')).toBeTruthy();
-    expect(getByText('Active • 365d')).toBeTruthy();
+    expect(getByText('Active • 12 mos')).toBeTruthy();
   });
 
   it('renders WarrantyProgressBar with remaining days text', async () => {

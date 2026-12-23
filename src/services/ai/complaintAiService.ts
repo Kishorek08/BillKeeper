@@ -3,10 +3,13 @@ import {
   ComplaintTemplateInput,
   generateComplaintText,
 } from '@/features/claims/complaintGenerator';
+import { diffCalendarMonthsAndDays } from '@/features/warranties/warrantyEngine';
 import { getFirebaseAuth, isFirebaseNativeAvailable } from '@/services/firebase/config';
 import { logSafeError } from '@/utils/errors';
+import { formatDateIN, getTodayCalendarDate } from '@/utils/formatters';
 
 export type AiAssistantAction =
+  | 'chat'
   | 'warranty_complaint'
   | 'replacement_request'
   | 'refund_request'
@@ -28,6 +31,7 @@ export interface SmartComplaintResult {
   subject: string;
   body: string;
   source: 'ai' | 'template';
+  isDraft?: boolean;
   statusNote?: string;
 }
 
@@ -150,26 +154,98 @@ export function parseAiComplaintResponse(
 
 export function generateOfflineAssistantFallback(
   input: SmartComplaintRequest
-): { subject: string; body: string } {
-  const rawInstr = (input.userInstruction ?? '').toLowerCase();
-  let action = input.action ?? 'warranty_complaint';
+): { subject: string; body: string; isDraft: boolean } {
+  const rawInstr = (input.userInstruction ?? '').trim();
+  const lower = rawInstr.toLowerCase();
+  let action: AiAssistantAction = input.action ?? 'warranty_complaint';
 
-  // Route free-form user questions automatically when no explicit chip forced a different mode
-  if (action === 'warranty_complaint' && rawInstr) {
-    if (/\b(hindi|translate|हिन्दी|हिंदी)\b/.test(rawInstr)) {
+  // Detect pure greetings / small talk / general Q&A in conversational chat mode
+  const isGreeting =
+    /^(hi+|hello+|hey+|hlo+|yo|namaste|good\s+(morning|afternoon|evening)|how\s+are\s+you|thanks?|thank\s+you|ok+|okay|cool|great|bye)[\s!?.]*$/i.test(
+      rawInstr
+    );
+  const isCapabilityQuestion =
+    /\b(what can you do|who are you|help me|how do you work|features)\b/i.test(lower);
+  const isDraftVerb =
+    /\b(draft|write|generate|compose|create|complaint|letter|email|mail|message|appeal|notice)\b/i.test(
+      lower
+    );
+
+  const today = getTodayCalendarDate();
+  const remainingWarrantyText = (() => {
+    if (!input.warrantyExpiryDate) return 'No warranty expiry recorded';
+    if (input.warrantyExpiryDate < today) {
+      return `Expired on ${formatDateIN(input.warrantyExpiryDate)}`;
+    }
+    const { months, days } = diffCalendarMonthsAndDays(today, input.warrantyExpiryDate);
+    const parts: string[] = [];
+    if (months > 0) parts.push(`${months} ${months === 1 ? 'month' : 'months'}`);
+    if (days > 0 || months === 0) parts.push(`${days} ${days === 1 ? 'day' : 'days'}`);
+    return `${parts.join(', ')} remaining (expires ${formatDateIN(input.warrantyExpiryDate)}, 11:59 PM)`;
+  })();
+
+  if (action === 'chat' || action === 'warranty_complaint') {
+    if (isGreeting) {
+      const hasProduct =
+        input.productName && input.productName.trim() !== 'Product';
+      const contextLine = hasProduct
+        ? `I currently have your **${input.productName}** (${input.merchantName}, bought ${formatDateIN(input.purchaseDate)}) loaded — ${remainingWarrantyText}.`
+        : 'You can pick any saved product at the top, or tell me about any purchase.';
+      return {
+        subject: '',
+        isDraft: false,
+        body: [
+          `Hi ${input.customerName || 'there'}! How can I help you today?`,
+          contextLine,
+          'Ask me things like:\n• "When does my warranty expire?"\n• "Draft a repair or replacement complaint — screen is flickering"\n• "Translate my complaint to Hindi"\n• "What are my consumer escalation options?"',
+        ].join('\n\n'),
+      };
+    }
+
+    if (isCapabilityQuestion && !isDraftVerb) {
+      return {
+        subject: '',
+        isDraft: false,
+        body: [
+          "I'm your BillKeeper Assistant. Using your saved invoice and warranty dates, I can:",
+          '1. Answer questions about your remaining warranty validity, purchase date, invoice number, and seller details.\n2. Draft ready-to-send Warranty Repair, Replacement, Refund, and Delay Follow-up letters.\n3. Shorten messages for WhatsApp or translate complaints into Hindi.\n4. Give India consumer escalation steps (brand grievance desk / National Consumer Helpline 1915).',
+          'Tell me your issue or tap a quick suggestion to begin.',
+        ].join('\n\n'),
+      };
+    }
+
+    if (/\b(hindi|translate|हिन्दी|हिंदी)\b/.test(lower)) {
       action = 'translate_hindi';
-    } else if (/\b(short|shorter|brief|concise|2 lines|whatsapp)\b/.test(rawInstr)) {
+    } else if (/\b(short|shorter|brief|concise|2 lines|whatsapp)\b/.test(lower)) {
       action = 'shorten';
-    } else if (/\b(next step|what should i do|helpline|rights|how to|escalat|guide)\b/.test(rawInstr)) {
+    } else if (/\b(next step|what should i do|helpline|rights|how to|escalat|guide)\b/.test(lower)) {
       action = 'explain_and_next_steps';
-    } else if (/\b(warranty|expire|expiry|valid|summary|cover|status)\b/.test(rawInstr)) {
+    } else if (
+      /\b(warranty|expire|expiry|valid|summary|cover|status|remaining|left)\b/.test(lower) &&
+      !isDraftVerb
+    ) {
       action = 'summarize_warranty';
-    } else if (/\b(refund|money back)\b/.test(rawInstr)) {
+    } else if (/\b(refund|money back)\b/.test(lower)) {
       action = 'refund_request';
-    } else if (/\b(replace|replacement|exchange)\b/.test(rawInstr)) {
+    } else if (/\b(replace|replacement|exchange)\b/.test(lower)) {
       action = 'replacement_request';
-    } else if (/\b(follow.?up|delay|pending|no response)\b/.test(rawInstr)) {
+    } else if (/\b(follow.?up|delay|pending|no response)\b/.test(lower)) {
       action = 'service_followup';
+    } else if (
+      action === 'chat' &&
+      !isDraftVerb &&
+      !/\b(issue|problem|broken|damaged|defect|not working|repair|fault)\b/.test(lower)
+    ) {
+      // Conversational question / bill lookup reply
+      return {
+        subject: '',
+        isDraft: false,
+        body: [
+          `Here is what I found for **${input.productName}**:`,
+          `• Merchant: ${input.merchantName}\n• Purchased: ${formatDateIN(input.purchaseDate)}\n• Invoice No.: ${input.invoiceNumber || 'Not recorded'}\n• Warranty: ${remainingWarrantyText}`,
+          'If your item has a defect or service delay, tell me what went wrong (e.g., "Battery drains fast, draft a repair complaint") and I will prepare a formal letter for you.',
+        ].join('\n\n'),
+      };
     }
   }
 
@@ -200,42 +276,43 @@ export function generateOfflineAssistantFallback(
       input.modelNumber ? `Model: ${input.modelNumber}` : '',
       input.serialNumber ? `Serial No.: ${input.serialNumber}` : '',
       `Merchant: ${input.merchantName}`,
-      `Purchase Date: ${input.purchaseDate}`,
+      `Purchase Date: ${formatDateIN(input.purchaseDate)}`,
       input.invoiceNumber ? `Invoice No.: ${input.invoiceNumber}` : '',
-      input.warrantyExpiryDate
-        ? `Warranty Valid Until: ${input.warrantyExpiryDate}`
-        : 'Warranty Expiry: Not recorded on this item',
+      `Warranty Validity (from today): ${remainingWarrantyText}`,
     ].filter(Boolean);
     return {
       subject: `Warranty Summary — ${input.productName}`,
       body: lines.join('\n'),
+      isDraft: false,
     };
   }
 
   if (action === 'explain_and_next_steps') {
     const steps = [
       `1. Keep your invoice${input.invoiceNumber ? ` (#${input.invoiceNumber})` : ''} and product serial number${input.serialNumber ? ` (${input.serialNumber})` : ''} ready when contacting ${input.merchantName}.`,
-      `2. Submit a written email/WhatsApp ticket citing the purchase date (${input.purchaseDate})${input.warrantyExpiryDate ? ` and active warranty until ${input.warrantyExpiryDate}` : ''}.`,
+      `2. Submit a written email/WhatsApp ticket citing the purchase date (${formatDateIN(input.purchaseDate)}) and current coverage (${remainingWarrantyText}).`,
       '3. Ask the authorized service centre for a signed job-sheet / complaint number and estimated turnaround date.',
       '4. If unresolved beyond 15 days, escalate to the brand nodal grievance desk or National Consumer Helpline (1915).',
     ];
     return {
       subject: `Recommended Next Steps — ${input.productName}`,
       body: steps.join('\n\n'),
+      isDraft: false,
     };
   }
 
   if (action === 'shorten') {
     const shortLines = [
       `Hi ${input.merchantName} Support,`,
-      `I am facing an issue with my ${input.productName}${input.invoiceNumber ? ` (Invoice #${input.invoiceNumber}, purchased ${input.purchaseDate})` : ''}: ${input.issueDescription}.`,
-      input.warrantyExpiryDate ? `Warranty valid till ${input.warrantyExpiryDate}.` : '',
-      `Please arrange: ${input.requestedResolution}.`,
+      `I am facing an issue with my ${input.productName}${input.invoiceNumber ? ` (Invoice #${input.invoiceNumber}, purchased ${formatDateIN(input.purchaseDate)})` : ''}: ${input.issueDescription}.`,
+      input.warrantyExpiryDate ? `Warranty status: ${remainingWarrantyText}.` : '',
+      `Please arrange: ${effectiveInput.requestedResolution}.`,
       `Regards, ${input.customerName}`,
     ].filter(Boolean);
     return {
       subject: `Service Request: ${input.productName}`,
       body: shortLines.join('\n'),
+      isDraft: true,
     };
   }
 
@@ -243,19 +320,20 @@ export function generateOfflineAssistantFallback(
     const hiLines = [
       `सेवा में, ${input.merchantName} ग्राहक सहायता टीम`,
       `विषय: ${input.productName} के लिए वारंटी / सेवा अनुरोध`,
-      `मैंने दिनांक ${input.purchaseDate} को ${input.productName}${input.invoiceNumber ? ` (बिल नं. ${input.invoiceNumber})` : ''} खरीदा था।`,
+      `मैंने दिनांक ${formatDateIN(input.purchaseDate)} को ${input.productName}${input.invoiceNumber ? ` (बिल नं. ${input.invoiceNumber})` : ''} खरीदा था।`,
       `समस्या: ${input.issueDescription}`,
-      input.warrantyExpiryDate ? `वारंटी समाप्ति तिथि: ${input.warrantyExpiryDate}` : '',
-      `अनुरोध: कृपया ${input.requestedResolution} प्रदान करें।`,
+      input.warrantyExpiryDate ? `वारंटी समाप्ति तिथि: ${formatDateIN(input.warrantyExpiryDate)}` : '',
+      `अनुरोध: कृपया ${effectiveInput.requestedResolution} प्रदान करें।`,
       `धन्यवाद,\n${input.customerName}`,
     ].filter(Boolean);
     return {
       subject: `${input.productName} — वारंटी सहायता अनुरोध`,
       body: hiLines.join('\n\n'),
+      isDraft: true,
     };
   }
 
-  return base;
+  return { ...base, isDraft: true };
 }
 
 async function fetchWithTimeout(
@@ -287,6 +365,16 @@ export async function generateSmartComplaintWithAi(params: {
   endpointOverride?: string;
 }): Promise<SmartComplaintResult> {
   const fallback = generateOfflineAssistantFallback(params.input);
+
+  if (!fallback.isDraft && params.input.action === 'chat') {
+    // Conversational greetings & instant local lookups answer immediately with 0 delay
+    return {
+      subject: fallback.subject,
+      body: fallback.body,
+      source: 'template',
+      isDraft: false,
+    };
+  }
 
   if (!params.consentGranted) {
     return {
@@ -373,6 +461,7 @@ export async function generateSmartComplaintWithAi(params: {
         subject: data.subject.trim(),
         body: data.body.trim(),
         source: 'ai',
+        isDraft: true,
         statusNote: 'Drafted by BillKeeper Assistant from your verified bill records.',
       };
     }

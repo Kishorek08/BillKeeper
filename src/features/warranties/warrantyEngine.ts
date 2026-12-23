@@ -15,10 +15,13 @@ export interface CalendarDateParts {
 export interface WarrantyEvaluation {
   status: WarrantyStatus;
   expiryDate: string | null;
+  expiryDateTimeLabel: string | null;
   remainingDays: number | null;
+  remainingMonths: number | null;
   totalDays: number | null;
   progressRatio: number; // 0 to 1 elapsed
   remainingLabel: string;
+  remainingCompactLabel: string;
   statusLabel: string;
 }
 
@@ -111,6 +114,45 @@ export function diffCalendarDays(baseDateStr: string, targetDateStr: string): nu
   return Math.round((msTarget - msBase) / 86_400_000);
 }
 
+/**
+ * Splits a calendar span into whole calendar months plus remaining days
+ * (e.g., 2026-12-23 -> 2027-09-23 = { months: 9, days: 0 }).
+ */
+export function diffCalendarMonthsAndDays(
+  fromDateStr: string,
+  toDateStr: string
+): { months: number; days: number } {
+  let months = 0;
+  while (months < 1200) {
+    const nextAnchor = addCalendarMonths(fromDateStr, months + 1);
+    if (!nextAnchor) break;
+    const cmp = diffCalendarDays(toDateStr, nextAnchor) ?? 0;
+    if (cmp <= 0) {
+      months += 1;
+    } else {
+      break;
+    }
+  }
+  const anchor = addCalendarMonths(fromDateStr, months) ?? fromDateStr;
+  const days = Math.max(0, diffCalendarDays(anchor, toDateStr) ?? 0);
+  return { months, days };
+}
+
+function formatExpiryDateTimeLabel(expiryDate: string): string {
+  const parts = parseCalendarDate(expiryDate);
+  if (!parts) return expiryDate;
+  return `${String(parts.day).padStart(2, '0')}/${String(parts.month).padStart(2, '0')}/${parts.year}, 11:59 PM`;
+}
+
+function formatTodayTimeLeftLabel(now = new Date()): string {
+  const minsToday = now.getHours() * 60 + now.getMinutes();
+  const minsLeft = Math.max(0, 24 * 60 - 1 - minsToday);
+  const hours = Math.floor(minsLeft / 60);
+  const mins = minsLeft % 60;
+  if (hours > 0) return `Expires today (${hours}h ${mins}m left)`;
+  return `Expires today (${mins}m left)`;
+}
+
 export function calculateDurationExpiry(
   startDate: string,
   value: number,
@@ -167,10 +209,13 @@ export function evaluateWarranty(
     return {
       status: 'lifetime',
       expiryDate: null,
+      expiryDateTimeLabel: null,
       remainingDays: null,
+      remainingMonths: null,
       totalDays: null,
       progressRatio: 0,
       remainingLabel: 'Lifetime coverage',
+      remainingCompactLabel: 'Lifetime',
       statusLabel: 'Lifetime',
     };
   }
@@ -182,10 +227,13 @@ export function evaluateWarranty(
     return {
       status: 'none',
       expiryDate: null,
+      expiryDateTimeLabel: null,
       remainingDays: null,
+      remainingMonths: null,
       totalDays: null,
       progressRatio: 0,
       remainingLabel: 'No warranty',
+      remainingCompactLabel: 'None',
       statusLabel: 'No warranty',
     };
   }
@@ -195,14 +243,18 @@ export function evaluateWarranty(
     return {
       status: 'none',
       expiryDate: null,
+      expiryDateTimeLabel: null,
       remainingDays: null,
+      remainingMonths: null,
       totalDays: null,
       progressRatio: 0,
       remainingLabel: 'No warranty',
+      remainingCompactLabel: 'None',
       statusLabel: 'No warranty',
     };
   }
 
+  const expiryDateTimeLabel = formatExpiryDateTimeLabel(expiryDate);
   const remainingDays = diffCalendarDays(referenceDate, expiryDate) ?? 0;
   const totalDaysRaw = diffCalendarDays(purchaseDate, expiryDate) ?? 0;
   const totalDays = Math.max(1, totalDaysRaw);
@@ -211,13 +263,21 @@ export function evaluateWarranty(
 
   if (remainingDays < 0) {
     const ago = Math.abs(remainingDays);
+    const { months: pastMonths } = diffCalendarMonthsAndDays(expiryDate, referenceDate);
+    const expiredText =
+      pastMonths >= 1
+        ? `Expired ${pastMonths} ${pastMonths === 1 ? 'month' : 'months'} ago`
+        : `Expired ${ago} ${ago === 1 ? 'day' : 'days'} ago`;
     return {
       status: 'expired',
       expiryDate,
+      expiryDateTimeLabel,
       remainingDays,
+      remainingMonths: 0,
       totalDays,
       progressRatio: 1,
-      remainingLabel: `Expired ${ago} ${ago === 1 ? 'day' : 'days'} ago`,
+      remainingLabel: expiredText,
+      remainingCompactLabel: 'Expired',
       statusLabel: 'Expired',
     };
   }
@@ -226,22 +286,45 @@ export function evaluateWarranty(
     return {
       status: 'expiring_soon',
       expiryDate,
+      expiryDateTimeLabel,
       remainingDays: 0,
+      remainingMonths: 0,
       totalDays,
       progressRatio: 1,
-      remainingLabel: 'Expires today',
+      remainingLabel: formatTodayTimeLeftLabel(),
+      remainingCompactLabel: 'Today',
       statusLabel: 'Expiring soon',
     };
   }
 
   const isExpiringSoon = remainingDays <= expiringSoonThresholdDays;
+  const { months, days } = diffCalendarMonthsAndDays(referenceDate, expiryDate);
+
+  let remainingLabel = `${remainingDays} ${remainingDays === 1 ? 'day' : 'days'} left`;
+  let remainingCompactLabel = `${remainingDays}d`;
+
+  if (months >= 1) {
+    const mPart = `${months} ${months === 1 ? 'month' : 'months'}`;
+    if (days > 0) {
+      const dPart = `${days} ${days === 1 ? 'day' : 'days'}`;
+      remainingLabel = `${mPart}, ${dPart} left`;
+      remainingCompactLabel = `${months}m ${days}d`;
+    } else {
+      remainingLabel = `${mPart} left`;
+      remainingCompactLabel = `${months} ${months === 1 ? 'mo' : 'mos'}`;
+    }
+  }
+
   return {
     status: isExpiringSoon ? 'expiring_soon' : 'active',
     expiryDate,
+    expiryDateTimeLabel,
     remainingDays,
+    remainingMonths: months,
     totalDays,
     progressRatio,
-    remainingLabel: `${remainingDays} ${remainingDays === 1 ? 'day' : 'days'} left`,
+    remainingLabel,
+    remainingCompactLabel,
     statusLabel: isExpiringSoon ? 'Expiring soon' : 'Active',
   };
 }
@@ -335,10 +418,13 @@ export function getBestProductWarrantyStatus(
     return {
       status: 'none',
       expiryDate: null,
+      expiryDateTimeLabel: null,
       remainingDays: null,
+      remainingMonths: null,
       totalDays: null,
       progressRatio: 0,
       remainingLabel: 'No warranty',
+      remainingCompactLabel: 'None',
       statusLabel: 'No warranty',
     };
   }

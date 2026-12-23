@@ -96,7 +96,7 @@ describe('complaintAiService (developer-managed backend + offline assistant)', (
       ...sampleInput,
       action: 'summarize_warranty',
     });
-    expect(summary.body).toContain('2028-01-10');
+    expect(summary.body).toContain('10/01/2028, 11:59 PM');
 
     const steps = generateOfflineAssistantFallback({
       ...sampleInput,
@@ -140,6 +140,18 @@ describe('complaintAiService (developer-managed backend + offline assistant)', (
     expect(res.source).toBe('template');
     expect(res.statusNote?.toLowerCase()).not.toContain('temporarily unavailable');
     expect(res.body).toContain('Samsung Washing Machine');
+  });
+
+  it('handles conversational greetings like hi naturally without generating a formal complaint letter', () => {
+    const hiReply = generateOfflineAssistantFallback({
+      ...sampleInput,
+      action: 'chat',
+      userInstruction: 'hi',
+    });
+    expect(hiReply.isDraft).toBe(false);
+    expect(hiReply.subject).toBe('');
+    expect(hiReply.body).toContain('Hi Kishore K!');
+    expect(hiReply.body).not.toContain('Formal Warranty Repair Request');
   });
 
   it('enforces client cooldown rate limiting and safe JSON parsing', () => {

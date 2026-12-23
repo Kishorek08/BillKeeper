@@ -12,3 +12,4 @@ export { SegmentedControl } from './SegmentedControl';
 export type { SegmentedOption } from './SegmentedControl';
 export { BottomSheetModal } from './BottomSheetModal';
 export { BrandLogo } from './BrandLogo';
+export { ToggleSwitch } from './ToggleSwitch';

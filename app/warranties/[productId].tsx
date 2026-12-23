@@ -61,13 +61,13 @@ export default function WarrantyDetailsScreen() {
           <DetailRow label="Warranty" value={formatWarrantyDurationSummary(product.warranty)} />
           <DetailRow
             label="Expires"
-            value={wEval.expiryDate ? formatDateIN(wEval.expiryDate) : wEval.remainingLabel}
+            value={wEval.expiryDateTimeLabel ?? wEval.remainingLabel}
           />
           <DetailRow
-            label="Remaining"
+            label="Remaining (Today)"
             value={
               wEval.remainingDays !== null && wEval.remainingDays >= 0
-                ? `${wEval.remainingDays} ${wEval.remainingDays === 1 ? 'day' : 'days'}`
+                ? `${wEval.remainingLabel} (${wEval.remainingDays} days)`
                 : wEval.remainingLabel
             }
           />

@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Badge, Button, Card, Input, Screen } from '@/components/ui';
+import { Badge, Button, Card, Input, Screen, ToggleSwitch } from '@/components/ui';
 import { requestNotificationPermission } from '@/services/notifications/reminderService';
 import { useAuthStore } from '@/store/authStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -80,16 +80,15 @@ export default function ReminderPreferencesScreen() {
               Schedule offline alerts on this phone for upcoming warranty expirations and return deadlines
             </Text>
           </View>
-          <Switch
+          <ToggleSwitch
             value={preferences.remindersEnabled}
+            accessibilityLabel="Enable local reminders"
             onValueChange={async (val) => {
               if (val) {
                 await requestNotificationPermission();
               }
               await updatePreferences({ remindersEnabled: val }, user?.uid);
             }}
-            trackColor={{ false: colors.border, true: colors.primary }}
-            thumbColor="#FFFFFF"
           />
         </View>
       </Card>

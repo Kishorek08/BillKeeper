@@ -12,6 +12,7 @@ import { getCategoryById } from '@/constants/categories';
 import { PAYMENT_METHOD_LABELS } from '@/constants/config';
 import { findDuplicateBillCandidate } from '@/features/bills/billFilters';
 import { savePdfAttachment } from '@/services/storage/attachmentService';
+import { computeWarrantyExpiry, evaluateWarranty } from '@/features/warranties/warrantyEngine';
 import {
   clearBillDraft,
   createEmptyBillDraft,
@@ -26,6 +27,7 @@ import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
 import { BillDraft, PaymentMethod } from '@/types/models';
 import {
   formatBytes,
+  getTodayCalendarDate,
   normalizeToCalendarDate,
   rupeesToPaise,
 } from '@/utils/formatters';
@@ -244,6 +246,14 @@ export function BillEditorForm({ title, isEdit = false }: BillEditorFormProps) {
     setActiveDraft({
       ...current,
       products: current.products.filter((p) => p.tempId !== tempId),
+    });
+  };
+
+  const handleUpdateProductName = (tempId: string, name: string) => {
+    const current = useVaultStore.getState().activeDraft ?? initialDraft;
+    setActiveDraft({
+      ...current,
+      products: current.products.map((p) => (p.tempId === tempId ? { ...p, name } : p)),
     });
   };
 
@@ -504,7 +514,7 @@ export function BillEditorForm({ title, isEdit = false }: BillEditorFormProps) {
       {/* Products Section */}
       <View style={styles.sectionHeader}>
         <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-          PRODUCTS ({draftProducts.length})
+          PRODUCTS & WARRANTY ({draftProducts.length})
         </Text>
         <Pressable onPress={() => handleOpenProductForm()}>
           <Text style={[styles.addLink, { color: colors.primary }]}>+ Add Product</Text>
@@ -514,31 +524,64 @@ export function BillEditorForm({ title, isEdit = false }: BillEditorFormProps) {
       <View style={styles.productList}>
         {draftProducts.map((prod, idx) => {
           const cat = getCategoryById(categories, prod.categoryId);
+          const watchedDate = normalizeToCalendarDate(watch('purchaseDate')) ?? getTodayCalendarDate();
+          const draftWarranty = {
+            type: prod.warrantyType,
+            durationValue: Number.parseInt(prod.warrantyDurationValue, 10) || 0,
+            durationUnit: prod.warrantyDurationUnit,
+            customExpiryDate: prod.customExpiryDate || null,
+            extendedDurationValue: Number.parseInt(prod.extendedDurationValue, 10) || undefined,
+            extendedDurationUnit: prod.extendedDurationUnit,
+            computedExpiryDate: null as string | null,
+          };
+          draftWarranty.computedExpiryDate = computeWarrantyExpiry(watchedDate, draftWarranty);
+          const wEval = evaluateWarranty(watchedDate, draftWarranty);
+
           return (
             <Card key={prod.tempId} style={styles.productCard}>
-              <View style={styles.productTop}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.prodTitle, { color: colors.text }]}>
-                    {prod.name.trim() || `Product #${idx + 1} (Tap Edit)`}
-                  </Text>
-                  <Text style={[styles.prodMeta, { color: colors.textSecondary }]}>
-                    {cat.name} • Qty {prod.quantity} • Warranty:{' '}
-                    {prod.warrantyDurationUnit === 'none'
-                      ? 'None'
-                      : prod.warrantyDurationUnit === 'lifetime'
-                        ? 'Lifetime'
-                        : `${prod.warrantyDurationValue || 0} ${prod.warrantyDurationUnit}`}
-                  </Text>
-                </View>
+              <View style={styles.prodCardHeader}>
+                <Text style={[styles.prodBadgeLabel, { color: colors.textSecondary }]}>
+                  {draftProducts.length > 1
+                    ? `Item #${idx + 1} • ${cat.name}`
+                    : `Primary Item • ${cat.name}`}
+                </Text>
                 <View style={styles.prodActions}>
-                  <Pressable onPress={() => handleOpenProductForm(prod.tempId)} hitSlop={8}>
-                    <Ionicons name="create-outline" size={20} color={colors.primary} />
+                  <Pressable
+                    onPress={() => handleOpenProductForm(prod.tempId)}
+                    hitSlop={8}
+                    style={[styles.editSpecsPill, { backgroundColor: colors.primarySoft }]}
+                  >
+                    <Ionicons name="options-outline" size={14} color={colors.primary} />
+                    <Text style={[styles.editSpecsText, { color: colors.primary }]}>
+                      Specs & Warranty
+                    </Text>
                   </Pressable>
-                  <Pressable onPress={() => handleRemoveProduct(prod.tempId)} hitSlop={8}>
-                    <Ionicons name="trash-outline" size={20} color={colors.danger} />
-                  </Pressable>
+                  {draftProducts.length > 1 ? (
+                    <Pressable onPress={() => handleRemoveProduct(prod.tempId)} hitSlop={8}>
+                      <Ionicons name="trash-outline" size={19} color={colors.danger} />
+                    </Pressable>
+                  ) : null}
                 </View>
               </View>
+
+              <Input
+                label="Product / Item Name *"
+                placeholder="e.g., Samsung Galaxy S26, Sony Headphones"
+                value={prod.name}
+                onChangeText={(text) => handleUpdateProductName(prod.tempId, text)}
+                containerStyle={{ marginBottom: SPACING.xs }}
+              />
+
+              <Text style={[styles.prodMeta, { color: colors.textSecondary }]}>
+                Qty {prod.quantity} • Coverage:{' '}
+                {wEval.status === 'none'
+                  ? 'No warranty'
+                  : wEval.status === 'lifetime'
+                    ? 'Lifetime'
+                    : `${wEval.remainingLabel}${
+                        wEval.expiryDateTimeLabel ? ` (until ${wEval.expiryDateTimeLabel})` : ''
+                      }`}
+              </Text>
             </Card>
           );
         })}
@@ -690,13 +733,29 @@ const styles = StyleSheet.create({
   productCard: {
     padding: SPACING.md,
   },
-  productTop: {
+  prodCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: SPACING.sm,
+    marginBottom: SPACING.sm,
   },
-  prodTitle: {
-    ...TYPOGRAPHY.bodyMedium,
+  prodBadgeLabel: {
+    ...TYPOGRAPHY.small,
+    fontWeight: '700',
+    flex: 1,
+  },
+  editSpecsPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: SPACING.sm + 2,
+    paddingVertical: 5,
+    borderRadius: RADII.full,
+  },
+  editSpecsText: {
+    ...TYPOGRAPHY.small,
+    fontWeight: '700',
   },
   prodMeta: {
     ...TYPOGRAPHY.small,

@@ -7,14 +7,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { BottomSheetModal, Button, Input, Screen } from '@/components/ui';
+import { BottomSheetModal, Button, Input, Screen, ToggleSwitch } from '@/components/ui';
 import {
   buildComplaintInputFromRecords,
   copyToClipboard,
@@ -43,6 +42,7 @@ interface ChatMessage {
   body: string;
   note?: string;
   source?: 'ai' | 'template';
+  isDraft?: boolean;
 }
 
 const STARTER_PROMPTS: {
@@ -192,6 +192,7 @@ export default function ComplaintGeneratorScreen() {
         body: result.body,
         note: result.statusNote,
         source: result.source,
+        isDraft: result.isDraft ?? false,
       };
       setMessages((prev) => [...prev, assistantMsg]);
     } finally {
@@ -361,75 +362,77 @@ export default function ComplaintGeneratorScreen() {
                       {msg.body}
                     </Text>
 
-                    {msg.note ? (
+                    {msg.note && msg.isDraft ? (
                       <Text style={[styles.msgNote, { color: colors.textMuted }]}>{msg.note}</Text>
                     ) : null}
 
-                    {/* ChatGPT-style clean action toolbar */}
-                    <View style={styles.msgActionBar}>
-                      <Pressable
-                        onPress={() => void handleCopyMsg(msg)}
-                        style={[styles.iconActionBtn, { borderColor: colors.border }]}
-                      >
-                        <Ionicons name="copy-outline" size={14} color={colors.textSecondary} />
-                        <Text style={[styles.iconActionText, { color: colors.textSecondary }]}>
-                          Copy
-                        </Text>
-                      </Pressable>
+                    {/* ChatGPT-style clean action toolbar shown when a letter/draft is generated */}
+                    {msg.isDraft ? (
+                      <View style={styles.msgActionBar}>
+                        <Pressable
+                          onPress={() => void handleCopyMsg(msg)}
+                          style={[styles.iconActionBtn, { borderColor: colors.border }]}
+                        >
+                          <Ionicons name="copy-outline" size={14} color={colors.textSecondary} />
+                          <Text style={[styles.iconActionText, { color: colors.textSecondary }]}>
+                            Copy
+                          </Text>
+                        </Pressable>
 
-                      <Pressable
-                        onPress={() => handleOpenEdit(msg)}
-                        style={[styles.iconActionBtn, { borderColor: colors.border }]}
-                      >
-                        <Ionicons name="create-outline" size={14} color={colors.textSecondary} />
-                        <Text style={[styles.iconActionText, { color: colors.textSecondary }]}>
-                          Edit
-                        </Text>
-                      </Pressable>
+                        <Pressable
+                          onPress={() => handleOpenEdit(msg)}
+                          style={[styles.iconActionBtn, { borderColor: colors.border }]}
+                        >
+                          <Ionicons name="create-outline" size={14} color={colors.textSecondary} />
+                          <Text style={[styles.iconActionText, { color: colors.textSecondary }]}>
+                            Edit
+                          </Text>
+                        </Pressable>
 
-                      <Pressable
-                        onPress={() =>
-                          void shareViaWhatsApp(
-                            msg.subject ? `*${msg.subject}*\n\n${msg.body}` : msg.body
-                          )
-                        }
-                        style={[styles.iconActionBtn, { borderColor: colors.border }]}
-                      >
-                        <Ionicons name="logo-whatsapp" size={14} color={colors.secondary} />
-                        <Text style={[styles.iconActionText, { color: colors.textSecondary }]}>
-                          WhatsApp
-                        </Text>
-                      </Pressable>
+                        <Pressable
+                          onPress={() =>
+                            void shareViaWhatsApp(
+                              msg.subject ? `*${msg.subject}*\n\n${msg.body}` : msg.body
+                            )
+                          }
+                          style={[styles.iconActionBtn, { borderColor: colors.border }]}
+                        >
+                          <Ionicons name="logo-whatsapp" size={14} color={colors.secondary} />
+                          <Text style={[styles.iconActionText, { color: colors.textSecondary }]}>
+                            WhatsApp
+                          </Text>
+                        </Pressable>
 
-                      <Pressable
-                        onPress={() =>
-                          void shareViaEmail({
-                            recipientEmail: effectiveEmail,
-                            subject: msg.subject ?? 'Product Service Request',
-                            body: msg.body,
-                          })
-                        }
-                        style={[styles.iconActionBtn, { borderColor: colors.border }]}
-                      >
-                        <Ionicons name="mail-outline" size={14} color={colors.textSecondary} />
-                        <Text style={[styles.iconActionText, { color: colors.textSecondary }]}>
-                          Email
-                        </Text>
-                      </Pressable>
+                        <Pressable
+                          onPress={() =>
+                            void shareViaEmail({
+                              recipientEmail: effectiveEmail,
+                              subject: msg.subject ?? 'Product Service Request',
+                              body: msg.body,
+                            })
+                          }
+                          style={[styles.iconActionBtn, { borderColor: colors.border }]}
+                        >
+                          <Ionicons name="mail-outline" size={14} color={colors.textSecondary} />
+                          <Text style={[styles.iconActionText, { color: colors.textSecondary }]}>
+                            Email
+                          </Text>
+                        </Pressable>
 
-                      <Pressable
-                        onPress={() =>
-                          void shareViaNativeSheet(msg.subject ?? 'Complaint Draft', msg.body)
-                        }
-                        style={[styles.iconActionBtn, { borderColor: colors.border }]}
-                      >
-                        <Ionicons
-                          name="share-social-outline"
-                          size={14}
-                          color={colors.textSecondary}
-                        />
-                      </Pressable>
-                    </View>
+                        <Pressable
+                          onPress={() =>
+                            void shareViaNativeSheet(msg.subject ?? 'Complaint Draft', msg.body)
+                          }
+                          style={[styles.iconActionBtn, { borderColor: colors.border }]}
+                        >
+                          <Ionicons
+                            name="share-social-outline"
+                            size={14}
+                            color={colors.textSecondary}
+                          />
+                        </Pressable>
+                      </View>
+                    ) : null}
                   </View>
                 )
               )}
@@ -499,7 +502,7 @@ export default function ComplaintGeneratorScreen() {
               onPress={() =>
                 void sendPrompt({
                   promptText: composerText,
-                  action: 'warranty_complaint',
+                  action: 'chat',
                 })
               }
               disabled={!composerText.trim() || generating}
@@ -540,11 +543,11 @@ export default function ComplaintGeneratorScreen() {
                 Allow sending text-only product details (never receipt images) when online.
               </Text>
             </View>
-            <Switch
+            <ToggleSwitch
               value={aiConsentGranted}
+              activeColor={colors.secondary}
+              accessibilityLabel="Cloud AI Enhancement"
               onValueChange={(val) => void handleToggleConsent(val)}
-              trackColor={{ false: colors.border, true: colors.secondary }}
-              thumbColor="#FFFFFF"
             />
           </View>
 

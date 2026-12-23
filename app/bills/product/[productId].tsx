@@ -96,10 +96,14 @@ export default function ProductDetailsScreen() {
 
         <View style={[styles.grid, { borderTopColor: colors.border }]}>
           <InfoCell label="Purchased" value={formatDateIN(product.purchaseDate)} />
-          <InfoCell label="Warranty" value={formatWarrantyDurationSummary(product.warranty)} />
+          <InfoCell label="Original Term" value={formatWarrantyDurationSummary(product.warranty)} />
+          <InfoCell
+            label="Remaining (Today)"
+            value={wEval.remainingLabel}
+          />
           <InfoCell
             label="Expires"
-            value={wEval.expiryDate ? formatDateIN(wEval.expiryDate) : wEval.remainingLabel}
+            value={wEval.expiryDateTimeLabel ?? wEval.remainingLabel}
           />
           <InfoCell
             label="Unit Price"

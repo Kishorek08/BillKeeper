@@ -3,6 +3,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Badge, Button, Card, Input, Screen } from '@/components/ui';
+import { computeWarrantyExpiry, evaluateWarranty } from '@/features/warranties/warrantyEngine';
 import { saveBillWithProductsBatch } from '@/services/firebase/firestoreService';
 import {
   createEmptyBillDraft,
@@ -98,6 +99,25 @@ export default function OcrConfirmationScreen() {
   const [attachTargetProductId, setAttachTargetProductId] = useState<string>('');
   const [savingWarrantyLink, setSavingWarrantyLink] = useState(false);
   const [showRawText, setShowRawText] = useState(false);
+
+  const liveWarrantyEval = useMemo(() => {
+    const startNorm = normalizeToCalendarDate(purchaseDate.trim()) ?? getTodayCalendarDate();
+    const expNorm = warrantyExpiryDate.trim()
+      ? normalizeToCalendarDate(warrantyExpiryDate.trim())
+      : null;
+    const monthsInt = Number.parseInt(warrantyMonths.trim(), 10) || (expNorm ? 0 : 12);
+    const w = {
+      type: expNorm ? ('custom' as const) : ('manufacturer' as const),
+      durationValue: monthsInt,
+      durationUnit: monthsInt > 0 ? ('months' as const) : ('none' as const),
+      customExpiryDate: expNorm,
+      computedExpiryDate: expNorm,
+    };
+    if (!expNorm && monthsInt > 0) {
+      w.computedExpiryDate = computeWarrantyExpiry(startNorm, w);
+    }
+    return evaluateWarranty(startNorm, w);
+  }, [purchaseDate, warrantyMonths, warrantyExpiryDate]);
 
   const handleLinkToExistingProduct = async () => {
     if (!user?.uid || !attachTargetProductId) return;
@@ -370,6 +390,11 @@ export default function OcrConfirmationScreen() {
         value={purchaseDate}
         onChangeText={setPurchaseDate}
         highlightWarning={parsedOcr?.purchaseDate.confidence === 'missing'}
+        helperText={
+          parsedOcr?.purchaseDate.confidence === 'missing'
+            ? 'Date not found on bill — enter real purchase date so remaining warranty is accurate'
+            : undefined
+        }
       />
 
       <FieldStatusRow
@@ -468,6 +493,37 @@ export default function OcrConfirmationScreen() {
         value={warrantyExpiryDate}
         onChangeText={setWarrantyExpiryDate}
       />
+
+      {liveWarrantyEval.status !== 'none' ? (
+        <Card
+          style={[
+            styles.warrantyPreviewCard,
+            {
+              backgroundColor:
+                liveWarrantyEval.status === 'expired'
+                  ? colors.dangerSoft
+                  : liveWarrantyEval.status === 'expiring_soon'
+                    ? colors.warningSoft
+                    : colors.secondarySoft,
+              borderColor:
+                liveWarrantyEval.status === 'expired'
+                  ? `${colors.danger}40`
+                  : liveWarrantyEval.status === 'expiring_soon'
+                    ? `${colors.warning}40`
+                    : `${colors.secondary}40`,
+            },
+          ]}
+        >
+          <Text style={[styles.warrantyPreviewTitle, { color: colors.text }]}>
+            Remaining Validity (as of today): {liveWarrantyEval.remainingLabel}
+          </Text>
+          {liveWarrantyEval.expiryDateTimeLabel ? (
+            <Text style={[styles.warrantyPreviewSub, { color: colors.textSecondary }]}>
+              Expires: {liveWarrantyEval.expiryDateTimeLabel}
+            </Text>
+          ) : null}
+        </Card>
+      ) : null}
 
       <View style={styles.row2}>
         <View style={styles.col}>
@@ -596,6 +652,17 @@ const styles = StyleSheet.create({
   },
   rawSection: {
     marginBottom: SPACING.lg,
+  },
+  warrantyPreviewCard: {
+    marginBottom: SPACING.md,
+    padding: SPACING.md,
+    gap: 2,
+  },
+  warrantyPreviewTitle: {
+    ...TYPOGRAPHY.captionMedium,
+  },
+  warrantyPreviewSub: {
+    ...TYPOGRAPHY.small,
   },
   rawText: {
     ...TYPOGRAPHY.small,

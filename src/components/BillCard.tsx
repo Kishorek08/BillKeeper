@@ -122,8 +122,10 @@ export const BillCard = React.memo(function BillCard({
             warrantySummary.status === 'none'
               ? category.name
               : `${warrantySummary.statusLabel}${
-                  warrantySummary.remainingDays !== null && warrantySummary.remainingDays >= 0
-                    ? ` • ${warrantySummary.remainingDays}d`
+                  warrantySummary.remainingCompactLabel &&
+                  warrantySummary.status !== 'expired' &&
+                  warrantySummary.status !== 'lifetime'
+                    ? ` • ${warrantySummary.remainingCompactLabel}`
                     : ''
                 }`
           }

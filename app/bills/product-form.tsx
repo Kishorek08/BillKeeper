@@ -5,7 +5,8 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Ionicons } from '@expo/vector-icons';
 import { z } from 'zod';
-import { Button, Input, Screen } from '@/components/ui';
+import { Button, Card, Input, Screen } from '@/components/ui';
+import { computeWarrantyExpiry, evaluateWarranty } from '@/features/warranties/warrantyEngine';
 import {
   createEmptyBillDraft,
   createEmptyProductDraft,
@@ -14,6 +15,7 @@ import { useVaultStore } from '@/store/vaultStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
 import { WarrantyDurationUnit, WarrantyType } from '@/types/models';
+import { getTodayCalendarDate, normalizeToCalendarDate } from '@/utils/formatters';
 import { productFormSchema } from '@/validation/schemas';
 
 type ProductFormValues = z.infer<typeof productFormSchema>;
@@ -79,6 +81,29 @@ export default function ProductFormScreen() {
 
   const warrantyType = watch('warrantyType');
   const warrantyUnit = watch('warrantyDurationUnit');
+  const warrantyValStr = watch('warrantyDurationValue');
+  const customExpiryStr = watch('customExpiryDate');
+
+  const liveWarrantyEval = (() => {
+    const startNorm =
+      normalizeToCalendarDate(activeDraft.purchaseDate) ?? getTodayCalendarDate();
+    const expNorm = customExpiryStr?.trim()
+      ? normalizeToCalendarDate(customExpiryStr.trim())
+      : null;
+    const durVal = Number.parseInt(warrantyValStr ?? '0', 10) || 0;
+    const extVal = Number.parseInt(extValue.trim(), 10) || 0;
+    const w = {
+      type: warrantyType,
+      durationValue: durVal,
+      durationUnit: warrantyUnit,
+      customExpiryDate: expNorm,
+      extendedDurationValue: extVal > 0 ? extVal : undefined,
+      extendedDurationUnit: extVal > 0 ? extUnit : ('none' as const),
+      computedExpiryDate: null as string | null,
+    };
+    w.computedExpiryDate = computeWarrantyExpiry(startNorm, w);
+    return evaluateWarranty(startNorm, w);
+  })();
 
   const onSaveProduct = (values: ProductFormValues) => {
     const updatedDraftItem = {
@@ -376,6 +401,19 @@ export default function ProductFormScreen() {
           ) : null}
         </View>
       )}
+
+      {liveWarrantyEval.status !== 'none' ? (
+        <Card style={{ marginBottom: SPACING.md, backgroundColor: colors.secondarySoft, borderColor: `${colors.secondary}40` }}>
+          <Text style={{ ...TYPOGRAPHY.captionMedium, color: colors.text }}>
+            Remaining from today: {liveWarrantyEval.remainingLabel}
+          </Text>
+          {liveWarrantyEval.expiryDateTimeLabel ? (
+            <Text style={{ ...TYPOGRAPHY.small, color: colors.textSecondary, marginTop: 2 }}>
+              Expires: {liveWarrantyEval.expiryDateTimeLabel}
+            </Text>
+          ) : null}
+        </Card>
+      ) : null}
 
       <Controller
         control={control}

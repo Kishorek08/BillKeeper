@@ -101,4 +101,20 @@ describe('warrantyEngine', () => {
     const closed = evaluateReturnWindow('2026-12-10', 7, '2026-12-18');
     expect(closed.isExpired).toBe(true);
   });
+
+  it('computes exact remaining months & date-time from today for past purchases', () => {
+    // Bought 3 months ago (2026-09-23) with 12 months warranty, checked on 2026-12-23 -> 9 months left
+    const w: Warranty = {
+      type: 'manufacturer',
+      durationValue: 12,
+      durationUnit: 'months',
+      computedExpiryDate: '2027-09-23',
+    };
+    const res = evaluateWarranty('2026-09-23', w, '2026-12-23', 30);
+    expect(res.expiryDate).toBe('2027-09-23');
+    expect(res.remainingMonths).toBe(9);
+    expect(res.remainingLabel).toBe('9 months left');
+    expect(res.remainingCompactLabel).toBe('9 mos');
+    expect(res.expiryDateTimeLabel).toBe('23/09/2027, 11:59 PM');
+  });
 });
