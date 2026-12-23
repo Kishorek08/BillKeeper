@@ -24,6 +24,9 @@ export default function BillDetailsScreen() {
   const { billId } = useLocalSearchParams<{ billId: string }>();
   const user = useAuthStore((s) => s.user);
   const thresholdDays = useSettingsStore((s) => s.preferences.expiringSoonThresholdDays);
+  const suppressAutoLockForExternalFlow = useSettingsStore(
+    (s) => s.suppressAutoLockForExternalFlow
+  );
 
   const bills = useVaultStore((s) => s.bills);
   const products = useVaultStore((s) => s.products);
@@ -68,6 +71,7 @@ export default function BillDetailsScreen() {
 
   const handleOpenAttachment = async (localUri: string, mimeType: string) => {
     try {
+      suppressAutoLockForExternalFlow();
       const canPreview = await File.canPreview(new File(localUri)).catch(() => false);
       if (canPreview) {
         await File.preview(new File(localUri), { mimeType });
@@ -82,6 +86,7 @@ export default function BillDetailsScreen() {
   const handleExportPdf = async () => {
     if (!user?.uid) return;
     setBusy(true);
+    suppressAutoLockForExternalFlow();
     try {
       await exportCompleteBillPdf({
         uid: user.uid,

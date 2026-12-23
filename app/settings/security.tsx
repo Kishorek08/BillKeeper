@@ -24,6 +24,7 @@ export default function BiometricLockSettingsScreen() {
   const user = useAuthStore((s) => s.user);
   const preferences = useSettingsStore((s) => s.preferences);
   const updatePreferences = useSettingsStore((s) => s.updatePreferences);
+  const setBiometricPromptActive = useSettingsStore((s) => s.setBiometricPromptActive);
   const [capability, setCapability] = useState<BiometricCapability | null>(null);
 
   useEffect(() => {
@@ -39,7 +40,9 @@ export default function BiometricLockSettingsScreen() {
         );
         return;
       }
+      setBiometricPromptActive(true);
       const check = await promptBiometricUnlock('Confirm biometrics to enable App Lock');
+      setBiometricPromptActive(false);
       if (!check.success) return;
     }
     await updatePreferences({ appLockEnabled: enable }, user?.uid);

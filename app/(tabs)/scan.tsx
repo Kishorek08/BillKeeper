@@ -8,6 +8,7 @@ import { Card, Screen } from '@/components/ui';
 import { savePdfAttachment } from '@/services/storage/attachmentService';
 import { clearBillDraft, createEmptyBillDraft } from '@/services/storage/draftService';
 import { useAuthStore } from '@/store/authStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import { useVaultStore } from '@/store/vaultStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
@@ -15,6 +16,9 @@ import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
 export default function ScanTabScreen() {
   const { colors } = useTheme();
   const user = useAuthStore((s) => s.user);
+  const suppressAutoLockForExternalFlow = useSettingsStore(
+    (s) => s.suppressAutoLockForExternalFlow
+  );
   const setActiveDraft = useVaultStore((s) => s.setActiveDraft);
   const [busy, setBusy] = useState(false);
 
@@ -52,6 +56,7 @@ export default function ScanTabScreen() {
         return;
       }
 
+      suppressAutoLockForExternalFlow();
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         quality: 1,
@@ -74,6 +79,7 @@ export default function ScanTabScreen() {
     if (!user?.uid) return;
     setBusy(true);
     try {
+      suppressAutoLockForExternalFlow();
       const picked = await DocumentPicker.getDocumentAsync({
         type: 'application/pdf',
         copyToCacheDirectory: true,

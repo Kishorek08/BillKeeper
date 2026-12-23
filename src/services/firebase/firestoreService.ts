@@ -300,6 +300,23 @@ export async function saveClaimWithTimeline(
   }
 }
 
+export async function permanentlyDeleteClaimCascade(
+  uid: string,
+  claimId: string
+): Promise<void> {
+  try {
+    const db = getFirebaseFirestore();
+    const batch = writeBatch(db);
+    const timelineSnap = await getDocs(claimTimelineColRef(uid, claimId));
+    timelineSnap.docs.forEach((evDoc) => batch.delete(evDoc.ref));
+    batch.delete(doc(claimsColRef(uid), claimId));
+    await batch.commit();
+  } catch (err) {
+    logSafeError('permanentlyDeleteClaimCascade', err);
+    throw toAppError(err, 'Failed to delete service claim.');
+  }
+}
+
 export function subscribeToClaimTimeline(
   uid: string,
   claimId: string,

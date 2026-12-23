@@ -27,6 +27,7 @@ import {
 } from '@/services/pdf/exportService';
 import { resolveLocalAttachments } from '@/services/storage/attachmentService';
 import { useAuthStore } from '@/store/authStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import { useVaultStore } from '@/store/vaultStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
@@ -64,6 +65,9 @@ const REPORT_TYPES: {
 export default function PdfExportScreen() {
   const { colors } = useTheme();
   const user = useAuthStore((s) => s.user);
+  const suppressAutoLockForExternalFlow = useSettingsStore(
+    (s) => s.suppressAutoLockForExternalFlow
+  );
   const bills = useVaultStore((s) => s.bills);
   const products = useVaultStore((s) => s.products);
   const claims = useVaultStore((s) => s.claims);
@@ -282,6 +286,7 @@ export default function PdfExportScreen() {
     };
 
     try {
+      suppressAutoLockForExternalFlow();
       if (format === 'csv') {
         await exportPurchasesCsv({
           bills: filteredBills,
@@ -400,9 +405,13 @@ export default function PdfExportScreen() {
                   color={selected ? colors.primary : colors.textSecondary}
                 />
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.formatTitle, { color: colors.text }]}>{item.title}</Text>
-                <Text style={[styles.formatSub, { color: colors.textSecondary }]}>{item.sub}</Text>
+              <View style={styles.formatTextCol}>
+                <Text style={[styles.formatTitle, { color: colors.text }]} numberOfLines={1}>
+                  {item.title}
+                </Text>
+                <Text style={[styles.formatSub, { color: colors.textSecondary }]} numberOfLines={2}>
+                  {item.sub}
+                </Text>
               </View>
               <Ionicons
                 name={selected ? 'radio-button-on' : 'radio-button-off'}
@@ -694,15 +703,22 @@ export default function PdfExportScreen() {
 
       {/* 5. Preview Summary */}
       <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>REPORT SUMMARY</Text>
-      <Card style={[styles.summaryCard, { backgroundColor: colors.heroCard, borderColor: colors.border }]}>
+      <Card
+        style={[
+          styles.summaryCard,
+          { backgroundColor: colors.heroCard, borderColor: colors.heroCardBorder },
+        ]}
+      >
         <View style={styles.summaryTop}>
           <Badge label={format === 'pdf' ? 'A4 Branded PDF' : 'UTF-8 CSV'} tone="primary" />
-          <Text style={styles.summaryPeriod}>{periodDisplayLabel}</Text>
+          <Text style={[styles.summaryPeriod, { color: colors.heroSubtext }]} numberOfLines={1}>
+            {periodDisplayLabel}
+          </Text>
         </View>
-        <Text style={styles.summaryRecords} numberOfLines={1}>
+        <Text style={[styles.summaryRecords, { color: colors.heroText }]} numberOfLines={1}>
           {summary.records}
         </Text>
-        <Text style={styles.summaryValue}>{summary.value}</Text>
+        <Text style={[styles.summaryValue, { color: colors.heroText }]}>{summary.value}</Text>
       </Card>
 
       {summary.emptyReason ? (
@@ -892,6 +908,11 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     borderRadius: RADII.lg,
     borderWidth: 1,
+    overflow: 'hidden',
+  },
+  formatTextCol: {
+    flex: 1,
+    minWidth: 0,
   },
   formatIcon: {
     width: 40,
@@ -906,6 +927,7 @@ const styles = StyleSheet.create({
   },
   formatSub: {
     ...TYPOGRAPHY.small,
+    fontWeight: '400',
     marginTop: 1,
   },
   hScroll: {
@@ -917,6 +939,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.xs + 2,
     paddingVertical: 2,
+    paddingRight: SPACING.md,
   },
   pillChip: {
     flexDirection: 'row',
@@ -988,24 +1011,25 @@ const styles = StyleSheet.create({
   summaryCard: {
     marginBottom: SPACING.md,
     gap: 4,
+    overflow: 'hidden',
   },
   summaryTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: SPACING.sm,
     marginBottom: 4,
   },
   summaryPeriod: {
     ...TYPOGRAPHY.small,
-    color: '#CBD5E1',
+    flexShrink: 1,
+    textAlign: 'right',
   },
   summaryRecords: {
     ...TYPOGRAPHY.h3,
-    color: '#FFFFFF',
   },
   summaryValue: {
     ...TYPOGRAPHY.display,
-    color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
   },
   emptyReason: {

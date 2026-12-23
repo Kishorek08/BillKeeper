@@ -115,6 +115,31 @@ describe('complaintAiService (developer-managed backend + offline assistant)', (
       action: 'translate_hindi',
     });
     expect(hindi.body).toContain('वारंटी');
+
+    const routedHindi = generateOfflineAssistantFallback({
+      ...sampleInput,
+      userInstruction: 'Please translate this into Hindi for support',
+    });
+    expect(routedHindi.body).toContain('वारंटी');
+  });
+
+  it('never displays temporarily unavailable error copy when falling back to local drafting', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: false,
+      status: 404,
+      json: async () => ({}),
+    } as unknown as Response);
+
+    const res = await generateSmartComplaintWithAi({
+      input: sampleInput,
+      consentGranted: true,
+      overrideIdToken: 'firebase-id-token-123',
+      endpointOverride: 'https://example.cloudfunctions.net/aiComplaintAssistant',
+    });
+
+    expect(res.source).toBe('template');
+    expect(res.statusNote?.toLowerCase()).not.toContain('temporarily unavailable');
+    expect(res.body).toContain('Samsung Washing Machine');
   });
 
   it('enforces client cooldown rate limiting and safe JSON parsing', () => {

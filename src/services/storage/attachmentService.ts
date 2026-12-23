@@ -104,7 +104,7 @@ export function deleteTempFileQuietly(uri: string | null | undefined): void {
 
 export async function saveTempJpegFromBytes(bytes: Uint8Array, index = 0): Promise<string> {
   const tempFile = new File(Paths.cache, `bk_pdf_page_${Date.now()}_${index}.jpg`);
-  tempFile.write(bytes);
+  await tempFile.write(bytes);
   return tempFile.uri;
 }
 
@@ -153,14 +153,18 @@ export async function processAndSaveImageAttachment(params: {
       throw new AppError('FILE_CORRUPTED', 'Processed image could not be read.');
     }
 
-    tempResultFile.copy(destFile);
-    const sizeBytes = destFile.size ?? 0;
+    await tempResultFile.copy(destFile, { overwrite: true });
+    const verifiedDest = new File(destFile.uri);
+    let sizeBytes = verifiedDest.size ?? 0;
+    if (sizeBytes <= 0 && verifiedDest.exists) {
+      sizeBytes = (await verifiedDest.bytes()).byteLength;
+    }
 
     if (sizeBytes <= 0) {
       throw new AppError('FILE_CORRUPTED', 'Saved image appears empty or corrupted.');
     }
     if (sizeBytes > MAX_ATTACHMENT_SIZE_BYTES) {
-      destFile.delete();
+      verifiedDest.delete();
       throw new AppError('STORAGE_INSUFFICIENT', 'Image exceeds 20 MB attachment limit.');
     }
 
@@ -172,7 +176,7 @@ export async function processAndSaveImageAttachment(params: {
       kind: 'image',
       createdAt: new Date().toISOString(),
       ownerUid: uid,
-      localUri: destFile.uri,
+      localUri: verifiedDest.uri,
       existsLocally: true,
     };
   } catch (err) {
@@ -200,20 +204,29 @@ export async function savePdfAttachment(params: {
     const attachmentId = generateId();
     const fileName = `invoice_${attachmentId}.pdf`;
     const destFile = getLocalAttachmentFile(uid, fileName);
-    sourceFile.copy(destFile);
+    try {
+      await sourceFile.copy(destFile, { overwrite: true });
+    } catch {
+      const rawBytes = await sourceFile.bytes();
+      await destFile.write(rawBytes);
+    }
 
-    const sizeBytes = destFile.size ?? 0;
+    const verifiedDest = new File(destFile.uri);
+    let sizeBytes = verifiedDest.size ?? 0;
+    if (sizeBytes <= 0 && verifiedDest.exists) {
+      sizeBytes = (await verifiedDest.bytes()).byteLength;
+    }
     if (sizeBytes <= 0) {
-      if (destFile.exists) destFile.delete();
+      if (verifiedDest.exists) verifiedDest.delete();
       throw new AppError('FILE_CORRUPTED', 'The selected PDF file is empty or unreadable.');
     }
     if (sizeBytes > MAX_ATTACHMENT_SIZE_BYTES) {
-      destFile.delete();
+      verifiedDest.delete();
       throw new AppError('STORAGE_INSUFFICIENT', 'PDF file exceeds the 20 MB limit.');
     }
 
     // Quick PDF magic header verification (%PDF-)
-    const headerBytes = await destFile.bytes();
+    const headerBytes = await verifiedDest.bytes();
     const prefix = String.fromCharCode(
       headerBytes[0] ?? 0,
       headerBytes[1] ?? 0,
@@ -221,7 +234,7 @@ export async function savePdfAttachment(params: {
       headerBytes[3] ?? 0
     );
     if (prefix !== '%PDF') {
-      destFile.delete();
+      verifiedDest.delete();
       throw new AppError(
         'FILE_CORRUPTED',
         'The selected file does not appear to be a valid PDF document.'
@@ -236,7 +249,7 @@ export async function savePdfAttachment(params: {
       kind: 'pdf',
       createdAt: new Date().toISOString(),
       ownerUid: uid,
-      localUri: destFile.uri,
+      localUri: verifiedDest.uri,
       existsLocally: true,
     };
   } catch (err) {

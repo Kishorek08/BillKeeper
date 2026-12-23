@@ -10,6 +10,7 @@ import {
   restoreFromBackupArchive,
 } from '@/services/storage/backupService';
 import { useAuthStore } from '@/store/authStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import { useVaultStore } from '@/store/vaultStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { SPACING, TYPOGRAPHY } from '@/theme/tokens';
@@ -17,6 +18,9 @@ import { SPACING, TYPOGRAPHY } from '@/theme/tokens';
 export default function BackupAndRestoreScreen() {
   const { colors } = useTheme();
   const user = useAuthStore((s) => s.user);
+  const suppressAutoLockForExternalFlow = useSettingsStore(
+    (s) => s.suppressAutoLockForExternalFlow
+  );
   const bills = useVaultStore((s) => s.bills);
   const products = useVaultStore((s) => s.products);
   const claims = useVaultStore((s) => s.claims);
@@ -30,6 +34,7 @@ export default function BackupAndRestoreScreen() {
     if (!user?.uid) return;
     setCreating(true);
     setStatusMsg(null);
+    suppressAutoLockForExternalFlow();
     try {
       await createLocalBackupArchive({
         uid: user.uid,
@@ -50,6 +55,7 @@ export default function BackupAndRestoreScreen() {
     if (!user?.uid) return;
     setRestoring(true);
     setStatusMsg(null);
+    suppressAutoLockForExternalFlow();
     try {
       const picked = await DocumentPicker.getDocumentAsync({
         type: ['application/zip', 'application/octet-stream'],

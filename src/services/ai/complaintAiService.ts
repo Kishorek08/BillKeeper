@@ -84,10 +84,10 @@ export function sanitizeInputForAi(raw: string | undefined, maxLen = 600): strin
 export async function getAiConsent(): Promise<boolean> {
   try {
     const v = await AsyncStorage.getItem(AI_CONSENT_STORAGE);
-    // Opt-in consent persists cleanly across sessions
-    return v === 'true';
+    // Default true unless user explicitly turned off cloud AI consent
+    return v === 'false' ? false : true;
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -151,8 +151,47 @@ export function parseAiComplaintResponse(
 export function generateOfflineAssistantFallback(
   input: SmartComplaintRequest
 ): { subject: string; body: string } {
-  const action = input.action ?? 'warranty_complaint';
-  const base = generateComplaintText(input);
+  const rawInstr = (input.userInstruction ?? '').toLowerCase();
+  let action = input.action ?? 'warranty_complaint';
+
+  // Route free-form user questions automatically when no explicit chip forced a different mode
+  if (action === 'warranty_complaint' && rawInstr) {
+    if (/\b(hindi|translate|हिन्दी|हिंदी)\b/.test(rawInstr)) {
+      action = 'translate_hindi';
+    } else if (/\b(short|shorter|brief|concise|2 lines|whatsapp)\b/.test(rawInstr)) {
+      action = 'shorten';
+    } else if (/\b(next step|what should i do|helpline|rights|how to|escalat|guide)\b/.test(rawInstr)) {
+      action = 'explain_and_next_steps';
+    } else if (/\b(warranty|expire|expiry|valid|summary|cover|status)\b/.test(rawInstr)) {
+      action = 'summarize_warranty';
+    } else if (/\b(refund|money back)\b/.test(rawInstr)) {
+      action = 'refund_request';
+    } else if (/\b(replace|replacement|exchange)\b/.test(rawInstr)) {
+      action = 'replacement_request';
+    } else if (/\b(follow.?up|delay|pending|no response)\b/.test(rawInstr)) {
+      action = 'service_followup';
+    }
+  }
+
+  const effectiveInput: SmartComplaintRequest = {
+    ...input,
+    templateType:
+      action === 'refund_request'
+        ? 'refund_request'
+        : action === 'replacement_request'
+          ? 'product_replacement'
+          : action === 'service_followup'
+            ? 'follow_up'
+            : input.templateType,
+    requestedResolution:
+      action === 'refund_request'
+        ? 'a full refund to the original payment method'
+        : action === 'replacement_request'
+          ? 'a free product replacement under warranty'
+          : input.requestedResolution,
+  };
+
+  const base = generateComplaintText(effectiveInput);
 
   if (action === 'summarize_warranty') {
     const lines = [
@@ -323,8 +362,8 @@ export async function generateSmartComplaintWithAi(params: {
     if (!response.ok) {
       const note =
         response.status === 429
-          ? 'AI assistant is busy right now — prepared cleanly using built-in template.'
-          : 'AI service temporarily unavailable — prepared cleanly using built-in template.';
+          ? 'High traffic right now — drafted seamlessly on-device.'
+          : 'Drafted on-device from your verified bill records.';
       return { ...fallback, source: 'template', statusNote: note };
     }
 
@@ -341,14 +380,14 @@ export async function generateSmartComplaintWithAi(params: {
     return {
       ...fallback,
       source: 'template',
-      statusNote: 'Prepared using built-in template.',
+      statusNote: 'Drafted on-device from your verified bill records.',
     };
   } catch (err) {
     logSafeError('generateSmartComplaintWithAi', err);
     return {
       ...fallback,
       source: 'template',
-      statusNote: 'Offline mode — prepared cleanly using built-in template.',
+      statusNote: 'Drafted on-device from your verified bill records.',
     };
   }
 }

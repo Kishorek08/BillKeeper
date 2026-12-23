@@ -21,7 +21,7 @@ const OPTIONS: Array<{
     title: 'System Default',
     description: 'Automatically follow your Android Light or Dark theme.',
     icon: 'phone-portrait-outline',
-    swatches: ['#F6F8FC', '#071022', '#0052CC'],
+    swatches: ['#F6F8FC', '#0D0D0D', '#10A37F'],
   },
   {
     mode: 'light',
@@ -33,9 +33,9 @@ const OPTIONS: Array<{
   {
     mode: 'dark',
     title: 'Dark Mode',
-    description: 'Deep Midnight Navy studio (#071022) with luminous Cobalt & Teal accents.',
+    description: 'Crisp Obsidian Charcoal (#0D0D0D) with elevated neutral surfaces.',
     icon: 'moon-outline',
-    swatches: ['#071022', '#0F1C36', '#3B82F6'],
+    swatches: ['#0D0D0D', '#171717', '#10A37F'],
   },
 ];
 

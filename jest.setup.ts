@@ -144,6 +144,10 @@ jest.mock('react-native-reanimated', () => {
     useAnimatedStyle: (fn: () => unknown) => fn(),
     withRepeat: (v: unknown) => v,
     withTiming: (v: unknown) => v,
+    Easing: {
+      out: (fn: unknown) => fn,
+      cubic: (t: number) => t,
+    },
   };
 });
 

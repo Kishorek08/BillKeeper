@@ -85,10 +85,10 @@ function RootNavigator() {
     };
   }, [user?.uid, bills, products, preferences]);
 
-  // AppState auto-lock observer
+  // AppState auto-lock observer (only lock on true background, ignore transient 'inactive' dialogs)
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState: AppStateStatus) => {
-      if (nextState === 'background' || nextState === 'inactive') {
+      if (nextState === 'background') {
         markBackgrounded();
       } else if (nextState === 'active') {
         checkAutoLockOnForeground();

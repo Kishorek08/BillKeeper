@@ -152,7 +152,7 @@ export async function createLocalBackupArchive(params: {
 
     const zipBase64 = await zip.generateAsync({ type: 'base64' });
     const outFile = new File(Paths.cache, `billkeeper_backup_${Date.now()}.zip`);
-    outFile.write(zipBase64, { encoding: 'base64' });
+    await outFile.write(zipBase64, { encoding: 'base64' });
 
     if (await Sharing.isAvailableAsync()) {
       await Sharing.shareAsync(outFile.uri, {
@@ -177,7 +177,7 @@ export async function restoreFromBackupArchive(params: {
 
   try {
     const file = new File(archiveUri);
-    if (!file.exists) {
+    if (archiveUri.startsWith('file://') && !file.exists) {
       throw new AppError('FILE_NOT_FOUND', 'Backup file could not be read.');
     }
 
@@ -202,7 +202,7 @@ export async function restoreFromBackupArchive(params: {
       if (!entry) continue;
       const b64 = await entry.async('base64');
       const destFile = getLocalAttachmentFile(uid, attMeta.fileName);
-      destFile.write(b64, { encoding: 'base64' });
+      await destFile.write(b64, { encoding: 'base64' });
       restoredAttachments += 1;
     }
 

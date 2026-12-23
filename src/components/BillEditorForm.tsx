@@ -19,6 +19,7 @@ import {
   saveBillDraft,
 } from '@/services/storage/draftService';
 import { useAuthStore } from '@/store/authStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import { useVaultStore } from '@/store/vaultStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
@@ -51,6 +52,9 @@ interface BillEditorFormProps {
 export function BillEditorForm({ title, isEdit = false }: BillEditorFormProps) {
   const { colors } = useTheme();
   const user = useAuthStore((s) => s.user);
+  const suppressAutoLockForExternalFlow = useSettingsStore(
+    (s) => s.suppressAutoLockForExternalFlow
+  );
   const bills = useVaultStore((s) => s.bills);
   const activeDraft = useVaultStore((s) => s.activeDraft);
   const setActiveDraft = useVaultStore((s) => s.setActiveDraft);
@@ -258,6 +262,7 @@ export function BillEditorForm({ title, isEdit = false }: BillEditorFormProps) {
       Alert.alert('Permission Needed', 'Grant gallery permission to attach a receipt photo.');
       return;
     }
+    suppressAutoLockForExternalFlow();
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: 1,
@@ -273,6 +278,7 @@ export function BillEditorForm({ title, isEdit = false }: BillEditorFormProps) {
   const handleAttachPdf = async () => {
     if (!user?.uid) return;
     const current = syncFormToDraft(watch());
+    suppressAutoLockForExternalFlow();
     const picked = await DocumentPicker.getDocumentAsync({
       type: 'application/pdf',
       copyToCacheDirectory: true,

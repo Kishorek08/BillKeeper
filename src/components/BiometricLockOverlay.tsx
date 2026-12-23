@@ -1,48 +1,53 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '@/components/ui';
 import { promptBiometricUnlock } from '@/services/security/biometricService';
+import { useAuthStore } from '@/store/authStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
 
 export function BiometricLockOverlay() {
   const { colors } = useTheme();
+  const user = useAuthStore((s) => s.user);
   const isAppLocked = useSettingsStore((s) => s.isAppLocked);
   const setLocked = useSettingsStore((s) => s.setLocked);
+  const setBiometricPromptActive = useSettingsStore((s) => s.setBiometricPromptActive);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const autoPromptTriggeredRef = useRef(false);
 
-  const unlock = async () => {
+  const runUnlockPrompt = async () => {
+    if (busy) return;
     setBusy(true);
     setError(null);
-    const res = await promptBiometricUnlock('Unlock your BillKeeper vault');
-    setBusy(false);
-    if (res.success) {
-      setLocked(false);
-    } else if (res.error) {
-      setError('Authentication cancelled or failed. Tap Unlock to retry.');
+    setBiometricPromptActive(true);
+    try {
+      const res = await promptBiometricUnlock('Unlock your BillKeeper vault');
+      if (res.success) {
+        setLocked(false);
+      } else if (res.error) {
+        setError('Authentication cancelled or failed. Tap Unlock Vault to try again.');
+      }
+    } finally {
+      setBiometricPromptActive(false);
+      setBusy(false);
     }
   };
 
   useEffect(() => {
-    if (!isAppLocked) return;
-    let cancelled = false;
-    void promptBiometricUnlock('Unlock your BillKeeper vault').then((res) => {
-      if (cancelled) return;
-      if (res.success) {
-        setLocked(false);
-      } else if (res.error) {
-        setError('Authentication cancelled or failed. Tap Unlock to retry.');
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [isAppLocked, setLocked]);
+    if (!isAppLocked || !user) {
+      autoPromptTriggeredRef.current = false;
+      return;
+    }
+    if (autoPromptTriggeredRef.current) return;
+    autoPromptTriggeredRef.current = true;
+    void runUnlockPrompt();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAppLocked, user]);
 
-  if (!isAppLocked) return null;
+  if (!isAppLocked || !user) return null;
 
   return (
     <View style={[styles.overlay, { backgroundColor: colors.background }]}>
@@ -59,7 +64,7 @@ export function BiometricLockOverlay() {
       <View style={styles.btnWrap}>
         <Button
           title="Unlock Vault"
-          onPress={() => void unlock()}
+          onPress={() => void runUnlockPrompt()}
           loading={busy}
           leftIcon={<Ionicons name="lock-open-outline" size={18} color={colors.onPrimary} />}
         />

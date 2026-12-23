@@ -40,9 +40,9 @@ export function SegmentedControl<T extends string>({
           selected && [
             styles.activeItem,
             {
-              backgroundColor: colors.surface,
+              backgroundColor: isDark ? colors.surfaceElevated : colors.surface,
               shadowColor: colors.shadow,
-              borderColor: isDark ? colors.borderStrong : 'rgba(0,0,0,0.04)',
+              borderColor: isDark ? colors.borderStrong : 'rgba(0,0,0,0.05)',
             },
           ],
           pressed && !selected && { opacity: 0.72 },

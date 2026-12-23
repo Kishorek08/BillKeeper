@@ -377,9 +377,10 @@ export async function generateAndSharePdfReport(params: {
   const target = new File(Paths.cache, `${params.fileNamePrefix}_${Date.now()}.pdf`);
   const source = new File(uri);
   if (source.exists) {
-    source.copy(target);
+    await source.copy(target, { overwrite: true });
   }
-  const shareUri = target.exists ? target.uri : uri;
+  const copied = new File(target.uri);
+  const shareUri = copied.exists ? copied.uri : uri;
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(shareUri, {
       mimeType: 'application/pdf',
@@ -854,7 +855,7 @@ export async function exportPurchasesCsv(params: {
 }): Promise<string> {
   const csv = buildPurchasesCsvString(params);
   const file = new File(Paths.cache, `billkeeper_purchases_${Date.now()}.csv`);
-  file.write('\uFEFF' + csv); // UTF-8 BOM for clean Excel ₹ rendering
+  await file.write('\uFEFF' + csv); // UTF-8 BOM for clean Excel ₹ rendering
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(file.uri, {
       mimeType: 'text/csv',

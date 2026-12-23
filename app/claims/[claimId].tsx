@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Badge, Button, Card, Screen } from '@/components/ui';
+import { Badge, Button, Card, ConfirmDialog, Screen } from '@/components/ui';
 import { CLAIM_STATUS_LABELS } from '@/constants/config';
 import { subscribeToClaimTimeline } from '@/services/firebase/firestoreService';
 import { exportClaimPdf } from '@/services/pdf/exportService';
@@ -30,9 +30,11 @@ export default function ClaimDetailsScreen() {
   const user = useAuthStore((s) => s.user);
   const claims = useVaultStore((s) => s.claims);
   const updateClaimStatus = useVaultStore((s) => s.updateClaimStatus);
+  const deleteClaim = useVaultStore((s) => s.deleteClaim);
 
   const [timeline, setTimeline] = useState<ClaimTimelineEvent[]>([]);
   const [busy, setBusy] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const claim = claims.find((c) => c.id === claimId);
 
@@ -78,6 +80,20 @@ export default function ClaimDetailsScreen() {
     }
   };
 
+  const handleConfirmDelete = async () => {
+    if (!user?.uid) return;
+    setBusy(true);
+    try {
+      await deleteClaim(user.uid, claim.id);
+      setConfirmDeleteOpen(false);
+      router.back();
+    } catch (err) {
+      Alert.alert('Delete Failed', err instanceof Error ? err.message : 'Unable to delete claim.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Screen scroll>
       <View style={styles.header}>
@@ -85,7 +101,13 @@ export default function ClaimDetailsScreen() {
           <Ionicons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: colors.text }]}>Claim Details</Text>
-        <View style={{ width: 24 }} />
+        <Pressable
+          onPress={() => setConfirmDeleteOpen(true)}
+          hitSlop={10}
+          accessibilityLabel="Delete claim"
+        >
+          <Ionicons name="trash-outline" size={22} color={colors.danger} />
+        </Pressable>
       </View>
 
       <Card style={styles.card}>
@@ -204,6 +226,17 @@ export default function ClaimDetailsScreen() {
           loading={busy}
         />
       </View>
+
+      <ConfirmDialog
+        visible={confirmDeleteOpen}
+        title="Delete Service Claim?"
+        message={`Permanently delete "${claim.problemTitle}" and its timeline history?`}
+        confirmLabel="Delete Claim"
+        destructive
+        loading={busy}
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </Screen>
   );
 }

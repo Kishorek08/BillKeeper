@@ -1,13 +1,22 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, StyleSheet, Text, Vibration, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Badge, Button, Card, EmptyState, Screen, SegmentedControl } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  Screen,
+  SegmentedControl,
+} from '@/components/ui';
 import { CLAIM_STATUS_LABELS } from '@/constants/config';
+import { useAuthStore } from '@/store/authStore';
 import { useVaultStore } from '@/store/vaultStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
-import { ClaimStatus } from '@/types/models';
+import { Claim, ClaimStatus } from '@/types/models';
 import { formatDateIN, formatINR } from '@/utils/formatters';
 
 function claimTone(status: ClaimStatus) {
@@ -30,8 +39,12 @@ function claimTone(status: ClaimStatus) {
 
 export default function ClaimsDashboardScreen() {
   const { colors } = useTheme();
+  const user = useAuthStore((s) => s.user);
   const claims = useVaultStore((s) => s.claims);
+  const deleteClaim = useVaultStore((s) => s.deleteClaim);
   const [filter, setFilter] = useState<'all' | 'open' | 'closed'>('all');
+  const [claimToDelete, setClaimToDelete] = useState<Claim | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const activeClaims = useMemo(() => claims.filter((c) => !c.isDeleted), [claims]);
 
@@ -39,8 +52,10 @@ export default function ClaimsDashboardScreen() {
     const open = activeClaims.filter(
       (c) => c.status !== 'resolved' && c.status !== 'rejected'
     ).length;
-    const resolved = activeClaims.filter((c) => c.status === 'resolved').length;
-    return { total: activeClaims.length, open, resolved };
+    const closed = activeClaims.filter(
+      (c) => c.status === 'resolved' || c.status === 'rejected'
+    ).length;
+    return { total: activeClaims.length, open, closed };
   }, [activeClaims]);
 
   const visibleClaims = useMemo(() => {
@@ -53,15 +68,38 @@ export default function ClaimsDashboardScreen() {
     return activeClaims;
   }, [activeClaims, filter]);
 
+  const handleLongPressClaim = (item: Claim) => {
+    try {
+      Vibration.vibrate(25);
+    } catch {
+      // Ignore vibration errors
+    }
+    setClaimToDelete(item);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!user?.uid || !claimToDelete || deleting) return;
+    setDeleting(true);
+    try {
+      await deleteClaim(user.uid, claimToDelete.id);
+      setClaimToDelete(null);
+    } catch (err) {
+      Alert.alert(
+        'Delete Failed',
+        err instanceof Error ? err.message : 'Unable to delete service claim.'
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <Screen contentContainerStyle={styles.container}>
       <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: colors.text }]}>Service Claims</Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Track warranty repairs, replacements & service visits
-          </Text>
-        </View>
+        <Text style={[styles.title, { color: colors.text }]}>Service Claims</Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          Track warranty repairs & claims • Long-press a claim to remove
+        </Text>
       </View>
 
       <View style={styles.summaryRow}>
@@ -72,8 +110,8 @@ export default function ClaimsDashboardScreen() {
           tint={colors.warningSoft}
         />
         <SummaryPill
-          label="Resolved"
-          count={counts.resolved}
+          label="Closed"
+          count={counts.closed}
           color={colors.secondary}
           tint={colors.secondarySoft}
         />
@@ -92,7 +130,7 @@ export default function ClaimsDashboardScreen() {
           options={[
             { key: 'all', label: 'All Claims', count: counts.total },
             { key: 'open', label: 'Open', count: counts.open },
-            { key: 'closed', label: 'Closed', count: counts.resolved },
+            { key: 'closed', label: 'Closed', count: counts.closed },
           ]}
         />
       </View>
@@ -100,12 +138,21 @@ export default function ClaimsDashboardScreen() {
       <FlatList
         data={visibleClaims}
         keyExtractor={(item) => item.id}
+        style={styles.list}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          visibleClaims.length === 0 && styles.emptyListContent,
+        ]}
         renderItem={({ item }) => (
-          <Card onPress={() => router.push(`/claims/${item.id}`)} style={styles.claimCard}>
+          <Card
+            onPress={() => router.push(`/claims/${item.id}`)}
+            onLongPress={() => handleLongPressClaim(item)}
+            accessibilityLabel={`${item.problemTitle}. Long press to delete.`}
+            style={styles.claimCard}
+          >
             <View style={styles.cardTop}>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={[styles.problemTitle, { color: colors.text }]} numberOfLines={1}>
                   {item.problemTitle}
                 </Text>
@@ -131,45 +178,66 @@ export default function ClaimsDashboardScreen() {
         ListEmptyComponent={
           <EmptyState
             icon="shield-checkmark-outline"
-            title="No service claims"
-            description="Start a warranty or repair claim directly from any saved product, or draft a formal complaint."
-            actionLabel="Create New Claim"
-            onAction={() => router.push('/claims/new')}
+            title={
+              filter === 'closed'
+                ? 'No closed claims yet'
+                : filter === 'open'
+                  ? 'No open claims'
+                  : 'No service claims'
+            }
+            description={
+              filter === 'closed'
+                ? 'Resolved or rejected warranty claims will appear here.'
+                : 'Log a claim below or ask the Complaint Assistant to draft a message.'
+            }
           />
         }
-        ListFooterComponent={
-          <View style={styles.footerWrap}>
-            {visibleClaims.length > 0 ? (
-              <Button
-                title="Log New Service Claim"
-                onPress={() => router.push('/claims/new')}
-                leftIcon={<Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />}
-                style={{ marginBottom: SPACING.md }}
-              />
-            ) : null}
-            <Card style={[styles.complaintPromo, { borderColor: `${colors.primary}30` }]}>
-              <View style={styles.promoRow}>
-                <View style={[styles.promoIcon, { backgroundColor: colors.primarySoft }]}>
-                  <Ionicons name="sparkles-outline" size={20} color={colors.primary} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.promoTitle, { color: colors.text }]}>
-                    Smart Complaint Assistant
-                  </Text>
-                  <Text style={[styles.promoSub, { color: colors.textSecondary }]}>
-                    Draft accurate warranty, refund, or follow-up letters automatically.
-                  </Text>
-                </View>
-              </View>
-              <Button
-                title="Open Complaint Assistant"
-                variant="outline"
-                onPress={() => router.push('/claims/complaint')}
-                leftIcon={<Ionicons name="document-text-outline" size={18} color={colors.primary} />}
-              />
-            </Card>
+      />
+
+      {/* Consistent Docked Bottom Controls Across All Tabs (ChatGPT-Style Assistant Bar + Primary CTA) */}
+      <View style={[styles.bottomDock, { borderTopColor: colors.border }]}>
+        <Pressable
+          onPress={() => router.push('/claims/complaint')}
+          style={({ pressed }) => [
+            styles.assistantBar,
+            {
+              backgroundColor: colors.surfaceElevated,
+              borderColor: colors.borderStrong,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Open Complaint Assistant"
+        >
+          <Ionicons name="sparkles-outline" size={18} color={colors.textSecondary} />
+          <Text style={[styles.assistantPlaceholder, { color: colors.textSecondary }]} numberOfLines={1}>
+            Ask Complaint Assistant to draft or reply...
+          </Text>
+          <View style={[styles.assistantSendBtn, { backgroundColor: colors.text }]}>
+            <Ionicons name="arrow-up" size={14} color={colors.background} />
           </View>
+        </Pressable>
+
+        <Button
+          title="Log New Service Claim"
+          onPress={() => router.push('/claims/new')}
+          leftIcon={<Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />}
+        />
+      </View>
+
+      <ConfirmDialog
+        visible={Boolean(claimToDelete)}
+        title="Delete Service Claim?"
+        message={
+          claimToDelete
+            ? `Permanently delete "${claimToDelete.problemTitle}" (${claimToDelete.productNameSnapshot}) and its timeline?`
+            : ''
         }
+        confirmLabel="Delete Claim"
+        destructive
+        loading={deleting}
+        onCancel={() => setClaimToDelete(null)}
+        onConfirm={() => void handleConfirmDelete()}
       />
     </Screen>
   );
@@ -234,35 +302,16 @@ const styles = StyleSheet.create({
   segmentedWrap: {
     marginBottom: SPACING.md,
   },
-  footerWrap: {
-    marginTop: SPACING.md,
-  },
-  complaintPromo: {
-    gap: SPACING.md,
-    padding: SPACING.lg,
-  },
-  promoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-  },
-  promoIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: RADII.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  promoTitle: {
-    ...TYPOGRAPHY.h3,
-  },
-  promoSub: {
-    ...TYPOGRAPHY.caption,
-    marginTop: 2,
+  list: {
+    flex: 1,
   },
   listContent: {
-    paddingBottom: SPACING.xxxl,
+    paddingBottom: SPACING.md,
     gap: SPACING.md,
+  },
+  emptyListContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
   },
   claimCard: {
     padding: SPACING.md + 2,
@@ -293,5 +342,32 @@ const styles = StyleSheet.create({
   },
   costText: {
     ...TYPOGRAPHY.captionMedium,
+  },
+  bottomDock: {
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: SPACING.sm,
+  },
+  assistantBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    borderWidth: 1,
+    borderRadius: RADII.full,
+    paddingLeft: SPACING.md,
+    paddingRight: 6,
+    paddingVertical: 8,
+  },
+  assistantPlaceholder: {
+    flex: 1,
+    ...TYPOGRAPHY.caption,
+  },
+  assistantSendBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: RADII.full,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

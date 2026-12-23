@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(7, 16, 34, 0.52)',
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
   },
   sheet: {
     maxHeight: '82%',

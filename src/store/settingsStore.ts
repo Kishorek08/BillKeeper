@@ -13,12 +13,16 @@ interface SettingsState {
   hydrated: boolean;
   isAppLocked: boolean;
   lastBackgroundedAt: number | null;
+  suppressAutoLockUntil: number;
+  isPromptingBiometric: boolean;
   hydrate: () => Promise<void>;
   applyCloudPreferences: (prefs: UserPreferences | null) => Promise<void>;
   updatePreferences: (patch: Partial<UserPreferences>, uid?: string | null) => Promise<void>;
   setThemeMode: (mode: ThemeMode, uid?: string | null) => Promise<void>;
   completeOnboarding: (uid?: string | null) => Promise<void>;
   setLocked: (locked: boolean) => void;
+  setBiometricPromptActive: (active: boolean) => void;
+  suppressAutoLockForExternalFlow: (durationMs?: number) => void;
   markBackgrounded: () => void;
   checkAutoLockOnForeground: () => void;
   resetOnLogout: () => Promise<void>;
@@ -29,6 +33,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   hydrated: false,
   isAppLocked: false,
   lastBackgroundedAt: null,
+  suppressAutoLockUntil: 0,
+  isPromptingBiometric: false,
 
   hydrate: async () => {
     try {
@@ -93,14 +99,36 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   setLocked: (locked) => set({ isAppLocked: locked }),
 
-  markBackgrounded: () => set({ lastBackgroundedAt: Date.now() }),
+  setBiometricPromptActive: (active) => set({ isPromptingBiometric: active }),
+
+  suppressAutoLockForExternalFlow: (durationMs = 60000) =>
+    set({
+      suppressAutoLockUntil: Date.now() + durationMs,
+      lastBackgroundedAt: null,
+    }),
+
+  markBackgrounded: () => {
+    const { preferences, isPromptingBiometric, suppressAutoLockUntil } = get();
+    if (!preferences.appLockEnabled) return;
+    if (isPromptingBiometric || Date.now() < suppressAutoLockUntil) return;
+    set({ lastBackgroundedAt: Date.now() });
+  },
 
   checkAutoLockOnForeground: () => {
-    const { preferences, lastBackgroundedAt } = get();
-    if (!preferences.appLockEnabled) return;
+    const { preferences, lastBackgroundedAt, isPromptingBiometric, suppressAutoLockUntil } = get();
+    if (!preferences.appLockEnabled) {
+      set({ lastBackgroundedAt: null });
+      return;
+    }
+    if (isPromptingBiometric || Date.now() < suppressAutoLockUntil) {
+      set({ lastBackgroundedAt: null });
+      return;
+    }
     if (lastBackgroundedAt === null) return;
-    const elapsedSeconds = (Date.now() - lastBackgroundedAt) / 1000;
-    if (elapsedSeconds >= preferences.autoLockTimeoutSeconds) {
+    const elapsedMs = Date.now() - lastBackgroundedAt;
+    // Ignore transient Android activity handoffs shorter than 1.5s even on immediate mode
+    const requiredMs = Math.max(1500, preferences.autoLockTimeoutSeconds * 1000);
+    if (elapsedMs >= requiredMs) {
       set({ isAppLocked: true });
     }
     set({ lastBackgroundedAt: null });
@@ -116,6 +144,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     };
     await SecureStore.deleteItemAsync(LOCK_FLAG_KEY);
     await AsyncStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next));
-    set({ preferences: next, isAppLocked: false, lastBackgroundedAt: null });
+    set({
+      preferences: next,
+      isAppLocked: false,
+      lastBackgroundedAt: null,
+      suppressAutoLockUntil: 0,
+      isPromptingBiometric: false,
+    });
   },
 }));

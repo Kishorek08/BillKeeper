@@ -32,8 +32,13 @@ import {
   parseScannedCode,
   type ParsedQrPayload,
 } from '@/services/ocr/qrParser';
+import {
+  createHighResOcrImage,
+  deleteTempFileQuietly,
+} from '@/services/storage/attachmentService';
 import { saveBillDraft } from '@/services/storage/draftService';
 import { useAuthStore } from '@/store/authStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import { useVaultStore } from '@/store/vaultStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { RADII, SPACING, TYPOGRAPHY } from '@/theme/tokens';
@@ -64,6 +69,9 @@ export default function CameraScannerScreen() {
     docType?: 'invoice' | 'warranty_card';
   }>();
   const user = useAuthStore((s) => s.user);
+  const suppressAutoLockForExternalFlow = useSettingsStore(
+    (s) => s.suppressAutoLockForExternalFlow
+  );
   const setActiveDraft = useVaultStore((s) => s.setActiveDraft);
 
   const [permission, requestPermission] = useCameraPermissions();
@@ -161,6 +169,7 @@ export default function CameraScannerScreen() {
   const handleUploadFromGallery = async () => {
     if (busyGallery) return;
     setBusyGallery(true);
+    let tempNormalizedUri: string | null = null;
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
@@ -171,6 +180,7 @@ export default function CameraScannerScreen() {
         return;
       }
 
+      suppressAutoLockForExternalFlow();
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         quality: 1,
@@ -180,7 +190,15 @@ export default function CameraScannerScreen() {
       const uri = result.assets[0].uri;
 
       if (scanMode === 'qr') {
-        const codes = await scanFromURLAsync(uri, SCAN_BARCODE_TYPES);
+        let targetScanUri = uri;
+        try {
+          const normalized = await createHighResOcrImage(uri);
+          tempNormalizedUri = normalized.isTemporary ? normalized.uri : null;
+          targetScanUri = normalized.uri;
+        } catch {
+          targetScanUri = uri;
+        }
+        const codes = await scanFromURLAsync(targetScanUri, SCAN_BARCODE_TYPES);
         const first = codes[0];
         if (first?.data) {
           scanLockRef.current = true;
@@ -200,6 +218,7 @@ export default function CameraScannerScreen() {
                   params: {
                     imageUri: uri,
                     ...(appendToBillDraft ? { appendToBillDraft } : {}),
+                    ...(docType ? { docType } : {}),
                   },
                 }),
             },
@@ -213,11 +232,13 @@ export default function CameraScannerScreen() {
         params: {
           imageUri: uri,
           ...(appendToBillDraft ? { appendToBillDraft } : {}),
+          ...(docType ? { docType } : {}),
         },
       });
     } catch {
       Alert.alert('Import Failed', 'Could not scan or open the selected image.');
     } finally {
+      deleteTempFileQuietly(tempNormalizedUri);
       setBusyGallery(false);
     }
   };

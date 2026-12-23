@@ -16,6 +16,7 @@ import {
 import { DEFAULT_CATEGORIES } from '@/constants/categories';
 import {
   permanentlyDeleteBillCascade,
+  permanentlyDeleteClaimCascade,
   saveBillWithProductsBatch,
   saveClaimWithTimeline,
   saveCustomCategory,
@@ -82,6 +83,7 @@ interface VaultState {
     eventTitle: string,
     description?: string
   ) => Promise<void>;
+  deleteClaim: (uid: string, claimId: string) => Promise<void>;
 }
 
 function buildProductFromDraft(params: {
@@ -485,5 +487,12 @@ export const useVaultStore = create<VaultState>((set, get) => ({
     };
 
     await saveClaimWithTimeline(uid, updated, event);
+  },
+
+  deleteClaim: async (uid, claimId) => {
+    await permanentlyDeleteClaimCascade(uid, claimId);
+    set((state) => ({
+      claims: state.claims.filter((c) => c.id !== claimId),
+    }));
   },
 }));

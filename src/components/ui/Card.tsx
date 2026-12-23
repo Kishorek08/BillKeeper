@@ -9,6 +9,7 @@ interface CardProps {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   onPress?: () => void;
+  onLongPress?: () => void;
   accessibilityLabel?: string;
   padded?: boolean;
   variant?: CardVariant;
@@ -19,6 +20,7 @@ export function Card({
   children,
   style,
   onPress,
+  onLongPress,
   accessibilityLabel,
   padded = true,
   variant = 'default',
@@ -44,11 +46,13 @@ export function Card({
     style,
   ];
 
-  if (onPress) {
+  if (onPress || onLongPress) {
     return (
       <Pressable
         testID={testID}
         onPress={onPress}
+        onLongPress={onLongPress}
+        delayLongPress={360}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         style={({ pressed }) => [...cardStyle, pressed && styles.pressed]}
