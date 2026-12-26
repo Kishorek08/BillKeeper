@@ -54,7 +54,7 @@ class PdfPageRendererModule : Module() {
               try {
                 val canvas = Canvas(bitmap)
                 canvas.drawColor(Color.WHITE)
-                page.render(bitmap, null, null, PdfRenderer.PAGE_RENDER_MODE_FOR_DISPLAY)
+                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
 
                 val outFile = File(reactContext.cacheDir, "bk_rendered_${stamp}_p${i}.jpg")
                 FileOutputStream(outFile).use { fos ->
