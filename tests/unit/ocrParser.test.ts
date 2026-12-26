@@ -4,6 +4,7 @@ import {
   extractPurchaseDate,
   extractTotalAndTax,
   parseInvoiceOcrText,
+  parseMultiPageInvoiceText,
 } from '@/services/ocr/ocrParser';
 
 const SAMPLE_INDIAN_GST_INVOICE = `
@@ -81,5 +82,67 @@ Grand Total: Rs. 11,800.00
     expect(parsed.invoiceNumber.value).toBeNull();
     expect(parsed.totalAmountPaise.value).toBe(1180000);
     expect(parsed.warrantyMonths?.value).toBeNull();
+  });
+
+  it('extracts multi-page Flipkart Tax Invoice accurately over fee and courier Bill of Supply pages', () => {
+    const page1Fee = `
+Tax Invoice
+Sold By: S V ELECTRONICS PRIVATE LIMITED ,
+GSTIN - 29AAECS1679J2ZT
+Invoice Number # LBAAAAX270372616
+Order ID: OD337948038091639100
+Order Date: 28-06-2026
+Invoice Date: 28-06-2026
+SAC: 998599 Protect Promise Fee
+IGST: 18.0 %
+Total 1 19.00 0.00 16.10 2.9 19.00
+Grand Total ₹ 19.00
+`;
+    const page2Main = `
+Tax Invoice
+Sold By: S V ELECTRONICS PRIVATE LIMITED ,
+GSTIN - 29AAECS1679J2ZT
+Invoice Number # LIAAAJ6270004138
+Order Date: 28-06-2026
+Invoice Date: 28-06-2026
+True Wireless
+FSN:
+ACCGT3NU5ACCBMRQ
+HSN/SAC: 85183011
+boAt Nirvana Ion 32dB
+Active Noise Cancellation,
+120HRS, Bionic Mode,
+HIFI5 Bluetooth
+Warranty: 1 Year Warranty
+IGST: 18.0 %
+Total 1 1749.00 -100.00 1397.46 251.55 1649.00
+Grand Total ₹ 1649.00
+`;
+    const page3Courier = `
+Bill of Supply
+Billed From
+Flipkart India Private Limited
+GSTIN : 29AABCF8078M1ZX
+Bill of Supply Number : NBAA127004580460
+Bill of Supply Date : 29-06-2026
+GT Charges 996511
+Total 1.0 ₹250.00 ₹250.00 ₹0.00 ₹0.00 ₹250.00
+`;
+    const page4Sig = `
+2 of 2
+Person Liable to pay tax: GTA i.e. Flipkart India Private Limited
+`;
+
+    const parsed = parseMultiPageInvoiceText([page1Fee, page2Main, page3Courier, page4Sig], 'pdf_ocr');
+    expect(parsed.merchantName.value).toBe('S V ELECTRONICS PRIVATE LIMITED');
+    expect(parsed.gstin.value).toBe('29AAECS1679J2ZT');
+    expect(parsed.invoiceNumber.value).toBe('LIAAAJ6270004138');
+    expect(parsed.purchaseDate.value).toBe('2026-06-28');
+    expect(parsed.productName.value).toContain('boAt Nirvana Ion 32dB');
+    expect(parsed.brand.value).toBe('boAt');
+    expect(parsed.totalAmountPaise.value).toBe(164900);
+    expect(parsed.taxAmountPaise.value).toBe(25155);
+    expect(parsed.discountPaise?.value).toBe(10000);
+    expect(parsed.warrantyMonths?.value).toBe(12);
   });
 });

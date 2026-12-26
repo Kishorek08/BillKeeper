@@ -161,4 +161,37 @@ describe('test-assets pack verification and extraction accuracy', () => {
       })
     ).toBe(true);
   });
+
+  it('decodes Identity-H / ToUnicode CMap hex glyph streams cleanly', () => {
+    const cmapPdf = `%PDF-1.4
+1 0 obj
+<< /Length 140 >>
+stream
+beginbfchar
+<0001> <0053>
+<0002> <006F>
+<0003> <006E>
+<0004> <0079>
+endbfchar
+beginbfrange
+<0010> <0019> <0030>
+endbfrange
+endstream
+endobj
+2 0 obj
+<< /Length 92 >>
+stream
+BT
+(<0001000200030004> Total Rs. 24,990) Tj
+<0001000200030004> Tj
+<0011001200130014> Tj
+ET
+endstream
+endobj
+%%EOF`;
+    const parsed = extractTextFromPdfBytes(Buffer.from(cmapPdf, 'latin1'));
+    expect(parsed.isScannedOrUnsupported).toBe(false);
+    expect(parsed.text).toContain('Sony');
+    expect(parsed.text).toContain('1234');
+  });
 });
